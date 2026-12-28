@@ -29,6 +29,7 @@ function serializeUser(user: {
   id: string;
   email: string;
   name: string | null;
+  role: string;
   sex: string | null;
   experience: string | null;
   weightKg: number | null;
@@ -49,6 +50,7 @@ function serializeUser(user: {
     id: user.id,
     email: user.email,
     name: user.name,
+    role: user.role,
     sex: user.sex,
     experience: user.experience,
     weightKg: user.weightKg,
@@ -148,6 +150,21 @@ const signupSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8),
   name: z.string().optional(),
+  /*
+    Which app this account gets. Absent means PATIENT, so every existing
+    client keeps working unchanged.
+
+    This is self-declared and it is allowed to be, because it grants
+    nothing. A clinician account can read exactly one thing more than a
+    brand new patient account can: nothing. Everything it eventually sees
+    arrives through a ShareGrant that a patient created, scoped and can
+    revoke. Someone who lies here gets a different set of tabs and an empty
+    patient list.
+
+    Verifying a medical licence is the right call for a product that acts
+    on this claim. This one does not act on it.
+  */
+  role: z.enum(["PATIENT", "CLINICIAN"]).optional(),
 });
 
 authRouter.post("/signup", async (req, res) => {
@@ -155,7 +172,7 @@ authRouter.post("/signup", async (req, res) => {
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.flatten() });
   }
-  const { email, password, name } = parsed.data;
+  const { email, password, name, role } = parsed.data;
 
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
@@ -163,8 +180,27 @@ authRouter.post("/signup", async (req, res) => {
   }
 
   const passwordHash = await bcrypt.hash(password, 12);
+  /*
+    A clinician skips first-run, and it is these two timestamps that do it
+    (see App.tsx: both must be set to reach the app).
+
+    The survey asks for date of birth, body weight, height, activity level
+    and nutrition goal in order to compute the account holder's macros, and
+    the tour walks through logging your own dose and building your own
+    meal. Put a provider through that and the first thing the product does
+    is ask a doctor their weight before letting them see a patient. None of
+    the five answers is ever read for a clinician account.
+  */
+  const clinician = role === "CLINICIAN";
+  const now = new Date();
   const user = await prisma.user.create({
-    data: { email, passwordHash, name },
+    data: {
+      email,
+      passwordHash,
+      name,
+      role: clinician ? "CLINICIAN" : "PATIENT",
+      ...(clinician ? { onboardedAt: now, tourCompletedAt: now } : null),
+    },
   });
 
   const tokens = await issueTokens(user.id);

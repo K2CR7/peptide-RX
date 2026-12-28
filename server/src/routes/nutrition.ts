@@ -2,12 +2,14 @@ import { Router } from "express";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
+import { subjectFor } from "../lib/access.js";
 
 export const nutritionRouter = Router();
 
 nutritionRouter.get("/plans", async (req, res) => {
+  const userId = await subjectFor(req, "nutrition");
   const plans = await prisma.nutritionPlan.findMany({
-    where: { userId: req.userId! },
+    where: { userId },
     orderBy: { createdAt: "desc" },
   });
   res.json(plans);
@@ -35,8 +37,9 @@ nutritionRouter.post("/plans", async (req, res) => {
 });
 
 nutritionRouter.get("/logs", async (req, res) => {
+  const userId = await subjectFor(req, "nutrition");
   const logs = await prisma.nutritionLog.findMany({
-    where: { userId: req.userId! },
+    where: { userId },
     orderBy: { loggedAt: "desc" },
   });
   res.json(logs);

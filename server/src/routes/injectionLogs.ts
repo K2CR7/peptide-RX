@@ -1,14 +1,16 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
+import { subjectFor } from "../lib/access.js";
 
 export const injectionLogsRouter = Router();
 
 injectionLogsRouter.get("/", async (req, res) => {
+  const userId = await subjectFor(req, "logs");
   const stackItemId = typeof req.query.stackItemId === "string" ? req.query.stackItemId : undefined;
   const logs = await prisma.injectionLog.findMany({
     where: {
-      stackItem: { userId: req.userId! },
+      stackItem: { userId },
       ...(stackItemId ? { stackItemId } : {}),
     },
     orderBy: { takenAt: "desc" },

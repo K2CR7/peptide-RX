@@ -1,14 +1,19 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
+import { subjectFor } from "../lib/access.js";
 
 export const stackItemsRouter = Router();
 
 stackItemsRouter.get("/", async (req, res) => {
+  // Whose stack: the signed-in user, or a patient who shared it with them.
+  // Every other route in this file keeps its bare req.userId, because a
+  // provider may read a record and may not change one.
+  const userId = await subjectFor(req, "stack");
   const includeArchived = req.query.includeArchived === "true";
   const items = await prisma.stackItem.findMany({
     where: {
-      userId: req.userId!,
+      userId,
       ...(includeArchived ? {} : { archivedAt: null }),
     },
     orderBy: { createdAt: "desc" },
