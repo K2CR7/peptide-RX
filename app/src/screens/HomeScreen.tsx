@@ -1,3 +1,4 @@
+import { daysBetween } from "../lib/day";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -86,7 +87,9 @@ export function HomeScreen() {
   const dayCount = useMemo(() => {
     if (!items || items.length === 0) return 1;
     const earliest = Math.min(...items.map((i) => new Date(i.startedAt).getTime()));
-    return Math.max(1, Math.floor((Date.now() - earliest) / (24 * 3600 * 1000)) + 1);
+    // Calendar days, inclusive of both ends. Flooring a millisecond gap is
+    // short by one for the rest of the year after a spring clock change.
+    return Math.max(1, daysBetween(earliest, new Date()) + 1);
   }, [items]);
 
   /*

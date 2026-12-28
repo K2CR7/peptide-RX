@@ -95,11 +95,13 @@ export const SYMPTOM_LABEL: Record<number, string> = {
   3: "Very rough",
 };
 
-export const startOfDay = (d: Date) =>
-  new Date(d.getFullYear(), d.getMonth(), d.getDate());
-
-export const sameDay = (a: Date, b: Date) =>
-  a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+/*
+  Days come from lib/day.ts. This file had its own startOfDay and sameDay,
+  which is how the app ended up with seven of them; re-exported here so the
+  Fuel screen's imports read as one thing.
+*/
+import { sameDay, startOfDay } from "./day";
+export { sameDay, startOfDay };
 
 /** The half-open window for one local day, as the server wants it. */
 export function dayWindow(day: Date): { from: string; to: string } {

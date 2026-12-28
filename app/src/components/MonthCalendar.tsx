@@ -32,6 +32,7 @@ rule in theme.ts means hue can only ever repeat something the text said.
 */
 import { useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import { startOfDay as midnight, sameDay } from "../lib/day";
 import { dayKey, isDueOn, loggedCountsByDay, tallyDay } from "../lib/doses";
 import type { InjectionLog, StackItem } from "../lib/queries";
 import { doseParts } from "../lib/dose";
@@ -43,8 +44,7 @@ const MONTHS = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-const sameDay = (a: Date, b: Date) => dayKey(a) === dayKey(b);
+/* midnight and sameDay were local copies of what lib/day.ts now owns. */
 
 /** Monday-first index, 0..6. JS getDay() is Sunday-first. */
 const dowIndex = (d: Date) => (d.getDay() + 6) % 7;

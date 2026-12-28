@@ -42,10 +42,9 @@ export function buildWeekSchedule(items: ScheduleableItem[]): ScheduleSlot[][] {
   happening in three somewheres — here, in lanes.ts and in doses.ts — which is
   two too many for a line that is wrong in a way nobody notices until a Sunday.
 */
-export function dowOf(d: Date): number {
-  const x = d.getDay();
-  return x === 0 ? 7 : x;
-}
+/** ISO weekday, Monday 1 to Sunday 7. One implementation, in lib/day.ts. */
+import { daysBetween, isoWeekday as dowOf } from "./day";
+export { dowOf };
 
 export function todayDow(): number {
   return dowOf(new Date());
@@ -57,9 +56,10 @@ export function mondayOfThisWeek(): Date {
 
 /** Which week number of a cycle `startedAt` currently falls in (1-indexed). */
 export function cycleWeek(startedAt: string | Date): number {
-  const start = new Date(startedAt).getTime();
-  const weeks = Math.floor((Date.now() - start) / (7 * 24 * 3600 * 1000));
-  return Math.max(1, weeks + 1);
+  // Calendar days divided by seven, not milliseconds divided by a week: a
+  // week containing a clock change is 167 or 169 hours, and the floor of
+  // that over 168 is short by one for a whole week afterwards.
+  return Math.max(1, Math.floor(daysBetween(startedAt, new Date()) / 7) + 1);
 }
 
 export function formatShortDate(iso: string | Date): string {

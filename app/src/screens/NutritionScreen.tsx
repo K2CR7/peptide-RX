@@ -63,6 +63,7 @@ import { useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FoodEntrySheet } from "../components/FoodEntrySheet";
+import { daysBetween } from "../lib/day";
 import { ChevronRight, PlusMark } from "../components/icons";
 import { Blank } from "../components/careBits";
 import { SectionLabel } from "../components/primitives";
@@ -82,7 +83,6 @@ import {
   recentTitles,
   sameDay,
   sinceDose,
-  startOfDay,
 } from "../lib/food";
 import { HIT, colors, font, radii, space, type } from "../theme";
 
@@ -90,7 +90,7 @@ import { HIT, colors, font, radii, space, type } from "../theme";
 function dayTitle(day: Date): string {
   const today = new Date();
   if (sameDay(day, today)) return "Today";
-  const back = Math.round((startOfDay(today).getTime() - startOfDay(day).getTime()) / 86_400_000);
+  const back = daysBetween(day, today);
   if (back === 1) return "Yesterday";
   if (back < 7) return day.toLocaleDateString(undefined, { weekday: "long" });
   return day.toLocaleDateString(undefined, { month: "short", day: "numeric" });

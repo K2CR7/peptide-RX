@@ -12,6 +12,8 @@ Thread.tsx draws these rows and decides nothing about them.
 */
 
 /** A run breaks when the speaker changes or this much time passes. */
+import { daysBetween, sameDay } from "./day";
+
 export const GROUP_MS = 5 * 60 * 1000;
 /** A gap this long earns a divider carrying the clock time. */
 export const JUMP_MS = 15 * 60 * 1000;
@@ -19,8 +21,8 @@ export const JUMP_MS = 15 * 60 * 1000;
 export const clock = (iso: string) =>
   new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
-export const startOfDay = (d: Date) =>
-  new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+/* startOfDay used to live here too, returning a number where lib/day.ts
+   returns a Date. One of the seven. */
 
 /**
  * The day a message was sent, in words for as long as words are useful.
@@ -34,7 +36,7 @@ export const startOfDay = (d: Date) =>
  */
 export function dayLabel(iso: string, now: Date = new Date()): string {
   const d = new Date(iso);
-  const days = Math.round((startOfDay(now) - startOfDay(d)) / 86_400_000);
+  const days = daysBetween(d, now);
   if (days <= 0) return "Today";
   if (days === 1) return "Yesterday";
   if (days < 7) return d.toLocaleDateString(undefined, { weekday: "long" });
@@ -143,7 +145,7 @@ export function buildRows(
     const nextT = next ? new Date(next.createdAt).getTime() : 0;
 
     const newDay =
-      !prev || startOfDay(new Date(m.createdAt)) !== startOfDay(new Date(prev.createdAt));
+      !prev || !sameDay(m.createdAt, prev.createdAt);
     const bigGap = !!prev && !newDay && t - prevT > JUMP_MS;
 
     if (newDay) rows.push({ kind: "divider", key: `d-${m.id}`, label: dayLabel(m.createdAt, now) });
@@ -160,7 +162,7 @@ export function buildRows(
       !next ||
       next.mine !== m.mine ||
       nextT - t > GROUP_MS ||
-      startOfDay(new Date(next.createdAt)) !== startOfDay(new Date(m.createdAt));
+      !sameDay(next.createdAt, m.createdAt);
 
     rows.push({
       kind: "message",

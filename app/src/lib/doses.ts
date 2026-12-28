@@ -34,10 +34,14 @@ import { cycleState } from "./cycle";
 import type { InjectionLog, StackItem } from "./queries";
 import { dowOf } from "./schedule";
 
-/** Midnight of the day a timestamp falls in, as a number, for use as a key. */
-export function dayKey(d: Date | string): number {
-  return new Date(d).setHours(0, 0, 0, 0);
-}
+/*
+  Re-exported rather than redefined. This module had its own copy, and so
+  did adherence.ts and cycle.ts, and MonthCalendar had a fourth under
+  another name. Callers import it from here because they always have; there
+  is only one implementation behind it now, which is the point.
+*/
+import { dayKey } from "./day";
+export { dayKey };
 
 export interface DoseSlot {
   item: StackItem;

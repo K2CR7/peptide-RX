@@ -1,8 +1,14 @@
-// Cycling — "8 weeks on, 4 weeks off" and friends. The schema has carried
-// cycleOnDays/cycleOffDays since the first migration but nothing ever read
-// them; this is the math that makes them mean something.
+/*
+Cycling: "8 weeks on, 4 weeks off" and friends. The schema has carried
+cycleOnDays/cycleOffDays since the first migration but nothing ever read
+them; this is the arithmetic that makes them mean something.
 
-const DAY_MS = 24 * 3600 * 1000;
+The elapsed-days count below used to divide a millisecond gap by a fixed
+86,400,000 and floor it, which is wrong by a day across a clock change and
+would have slid the whole on/off phase sideways for the rest of the cycle.
+It counts calendar days now. See lib/day.ts.
+*/
+import { daysBetween } from "./day";
 
 export type CyclePhase = "on" | "off";
 
@@ -21,10 +27,6 @@ export interface CycleState {
   progress: number;
 }
 
-function startOfDay(d: Date): number {
-  return new Date(d).setHours(0, 0, 0, 0);
-}
-
 /**
  * Where a cycling item sits right now, or null when it isn't cycling.
  * Both on and off days are required: an item with no off period is simply
@@ -39,7 +41,7 @@ export function cycleState(
   if (!cycleOnDays || cycleOnDays <= 0) return null;
   if (!cycleOffDays || cycleOffDays <= 0) return null;
 
-  const elapsed = Math.floor((startOfDay(now) - startOfDay(new Date(startedAt))) / DAY_MS);
+  const elapsed = daysBetween(startedAt, now);
   if (elapsed < 0) return null; // starts in the future
 
   const period = cycleOnDays + cycleOffDays;

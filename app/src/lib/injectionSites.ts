@@ -1,6 +1,14 @@
-// Ported from legacy/peptide_rx.jsx (ROUTE_SITES, INJECT_STEPS, getRouteKey,
-// getNextSite). Body-diagram (x,y) coordinates from the old SVG are dropped —
-// the RN injection picker uses a list instead; everything else is unchanged.
+/*
+WHERE A DOSE GOES, AND WHEN THAT PLACE WAS LAST USED.
+
+The route tables began as a port of legacy/peptide_rx.jsx and the header
+here claimed for a long time that "everything else is unchanged", which
+stopped being true several rewrites ago: the coordinates are now measured
+for the body diagram rather than dropped, the flanks were added to SubQ,
+and the rotation helpers have been rebuilt. A provenance note that is no
+longer true is worse than none, so this is what the file is now.
+*/
+import { daysAgo } from "./day";
 
 export type BodyView = "front" | "back";
 
@@ -156,7 +164,7 @@ const MOUTH: InjectionSite = {
   id: "oral",
   label: "Oral",
   short: "Oral",
-  desc: "Swallowed — nothing to rotate",
+  desc: "Swallowed. Nothing to rotate.",
   kind: "fixed",
   view: "front",
   x: 100,
@@ -315,14 +323,21 @@ export function daysSinceBySite(
   logs: { site: string | null; takenAt: string }[],
   now: Date = new Date(),
 ): Map<string, number> {
-  const today = new Date(now).setHours(0, 0, 0, 0);
   const out = new Map<string, number>();
   logs.forEach((log) => {
     if (!log.site) return;
-    const days = Math.floor((today - new Date(log.takenAt).setHours(0, 0, 0, 0)) / 86400000);
-    // Future-dated rows are not a thing the app writes, but a clock change
-    // can produce one and a negative here would read as "used tomorrow".
-    const clamped = Math.max(0, days);
+    /*
+      COUNTED IN CALENDAR DAYS, which it was not.
+
+      This divided the millisecond gap by 86,400,000 and took the FLOOR, so
+      across the 23 hour day 0.958 became 0 and a dose taken YESTERDAY
+      reported as taken today. On the Monday after the clocks go forward
+      every site on the figure read one day fresher than it was, which is
+      the reading the rotation guidance is made of. daysAgo also clamps, so
+      a future-dated row from a wrong device clock still cannot read as
+      "used tomorrow".
+    */
+    const clamped = daysAgo(log.takenAt, now);
     const at = canonSite(log.site);
     const seen = out.get(at);
     if (seen === undefined || clamped < seen) out.set(at, clamped);

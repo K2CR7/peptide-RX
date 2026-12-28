@@ -1,17 +1,8 @@
 import { cycleState } from "./cycle";
+import { addDays, dayKey, isoWeekday } from "./day";
 import { loggedCountsByDay, tallyDay } from "./doses";
 
-const DAY_MS = 24 * 3600 * 1000;
 const LOOKBACK_DAYS = 240;
-
-function startOfDay(d: Date | number): number {
-  return new Date(d).setHours(0, 0, 0, 0);
-}
-
-function dayOfWeek(d: Date): number {
-  const x = d.getDay();
-  return x === 0 ? 7 : x;
-}
 
 export interface DayRecord {
   date: Date;
@@ -75,21 +66,32 @@ export function computeAdherence(
   */
   const loggedByDay = loggedCountsByDay(logs);
 
-  const todayKey = startOfDay(now);
   const span = Math.max(windowDays, LOOKBACK_DAYS);
   const all: DayRecord[] = [];
 
   for (let i = span - 1; i >= 0; i--) {
-    const key = todayKey - i * DAY_MS;
-    const date = new Date(key);
-    const dow = dayOfWeek(date);
+    /*
+      STEPPED BY THE CALENDAR, NOT BY 86,400,000 MILLISECONDS.
+
+      This loop used to walk back with `todayKey - i * DAY_MS` while the
+      logs were bucketed at real local midnight by loggedCountsByDay. The
+      moment the window reached across a clock change the two stopped
+      lining up: every day before the transition missed its bucket and came
+      back 0 done against 1 due. A fortnight in which every dose was taken
+      scored 36%, the streak read 6 of 14, and one calendar day got counted
+      twice while another disappeared from the window entirely. See
+      lib/day.ts, and dst.check.ts, which fails on the old arithmetic.
+    */
+    const date = addDays(now, -i);
+    const key = dayKey(date);
+    const dow = isoWeekday(date);
     const logged = loggedByDay.get(key);
 
     let due = 0;
     let done = 0;
     items.forEach((item) => {
       if (!item.scheduleDays.includes(dow)) return;
-      if (startOfDay(new Date(item.startedAt)) > key) return;
+      if (dayKey(item.startedAt) > key) return;
       const cycle = cycleState(item.startedAt, item.cycleOnDays, item.cycleOffDays, date);
       if (cycle?.phase === "off") return;
       // Clamped by tallyDay, so four doses on a three-dose day cannot push a
