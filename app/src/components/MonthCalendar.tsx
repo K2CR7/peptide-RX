@@ -35,7 +35,7 @@ import { Pressable, Text, View } from "react-native";
 import { startOfDay as midnight, sameDay } from "../lib/day";
 import { dayKey, isDueOn, loggedCountsByDay, tallyDay } from "../lib/doses";
 import type { InjectionLog, StackItem } from "../lib/queries";
-import { doseParts } from "../lib/dose";
+import { DOSE_GAP, doseParts } from "../lib/dose";
 import { colors, font, radii, space, type } from "../theme";
 
 const DOW = ["M", "T", "W", "T", "F", "S", "S"];
@@ -226,7 +226,8 @@ export function MonthCalendar({
                 {item.peptideName}
               </Text>
               <Text style={type.metaSm}>
-                {doseParts(item.dose, item.unit).value} {doseParts(item.dose, item.unit).unit}
+                {doseParts(item.dose, item.unit).value}
+                {DOSE_GAP + doseParts(item.dose, item.unit).unit}
               </Text>
               <Text
                 style={{
