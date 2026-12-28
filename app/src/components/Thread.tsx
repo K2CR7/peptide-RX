@@ -138,6 +138,31 @@ export function Thread({
   */
   const count = messages.length;
   const seen = useRef(0);
+
+  /*
+    A DIFFERENT CONVERSATION IS A DIFFERENT CONVERSATION.
+
+    This component is reused rather than remounted when the grant changes:
+    the patient's Care tab swaps between providers and the provider's sheet
+    swaps between patients, both by changing this prop. Three pieces of
+    state are about the thread rather than about the screen, and all three
+    were surviving the swap.
+
+    The outbox is the one that mattered. A message still in flight to one
+    provider would be drawn in the next provider's thread, as a bubble, in
+    their conversation -- not sent to them, but shown as though it had
+    been. The other two are cosmetic: a stale count suppressed the scroll
+    to the bottom on arrival, and a stale reveal left a timestamp open
+    under whichever message happened to share an id position.
+  */
+  useEffect(() => {
+    seen.current = 0;
+    atBottom.current = true;
+    setOutbox([]);
+    setRevealed(null);
+    setAway(false);
+    setMissed(0);
+  }, [grantId]);
   useEffect(() => {
     if (count === seen.current) return;
     const grew = count > seen.current;
