@@ -207,6 +207,43 @@ try {
          bare.status === 200 && self.status === 200, `${bare.status}/${self.status}`);
     }
   }
+
+  console.log("");
+  console.log("=== a scope change that cannot be understood is refused, not mis-reported ===");
+  {
+    /*
+      Every field on the scope schema is optional, so a misspelled one parsed
+      to {} and an updateMany with no data counts zero rows -- which the handler
+      reported as 404 "No such grant." about a grant that exists and is theirs.
+      The 404 is now reserved for a grant that really is not yours.
+    */
+    const patient = await account("pt");
+    const doc = await account("dr");
+    const stranger = await account("sn");
+    const inv = await call("/share/grants", {
+      method: "POST", token: patient.token,
+      body: { scopeStack: true, scopeLogs: true, scopeCheckins: true, scopePhotos: false, scopeNutrition: false },
+    });
+    await call("/share/accept", { method: "POST", token: doc.token, body: { code: inv.json.code } });
+    const patch = (body, token) =>
+      call(`/share/grants/${inv.json.id}`, { method: "PATCH", token, body });
+
+    const typo = await patch({ scopeChekcins: false }, patient.token);
+    ok("a misspelled scope is a 400, not a 404", typo.status === 400, String(typo.status));
+
+    const empty = await patch({}, patient.token);
+    ok("a body with no scopes at all is a 400", empty.status === 400, String(empty.status));
+
+    const extra = await patch({ scopeCheckins: false, nope: 1 }, patient.token);
+    ok("a valid scope plus an unknown key is a 400", extra.status === 400, String(extra.status));
+
+    const real = await patch({ scopeCheckins: false }, patient.token);
+    ok("a real narrowing still succeeds", real.status === 200, String(real.status));
+    ok("and it actually took", real.json?.scopeCheckins === false, String(real.json?.scopeCheckins));
+
+    const notYours = await patch({ scopeCheckins: true }, stranger.token);
+    ok("a stranger with a valid body gets the 404", notYours.status === 404, String(notYours.status));
+  }
 } finally {
   await prisma.$disconnect();
 }

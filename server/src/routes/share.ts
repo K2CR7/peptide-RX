@@ -33,6 +33,26 @@ const scopeSchema = z.object({
   scopeCheckins: z.boolean().optional(),
   scopePhotos: z.boolean().optional(),
   scopeNutrition: z.boolean().optional(),
+
+  /*
+    Strict, and at least one key, because every field here is optional and
+    Zod strips what it does not know. A misspelled scope parsed to {}, and an
+    updateMany with no data counts zero rows, so a patient trying to turn off
+    scopeCheckins with a typo got 404 "No such grant." about a grant that
+    exists and is theirs. Failing loudly but describing the wrong problem is
+    a bad error on the one screen where a patient decides who sees their
+    record. Now the typo is a 400 that says the scopes are invalid, and the
+    404 is reserved for a grant that really is not theirs.
+  */
+}).strict();
+
+/*
+  The same five, for a PATCH, where at least one of them has to be present:
+  an updateMany with no data counts zero rows, which the handler would report
+  as a grant that does not exist.
+*/
+const patchScopeSchema = scopeSchema.refine((v) => Object.keys(v).length > 0, {
+  message: "No scopes given.",
 });
 
 const publicGrant = {
@@ -152,7 +172,7 @@ shareRouter.post("/grants", async (req, res) => {
 
 /** Change what an existing grant covers. */
 shareRouter.patch("/grants/:id", async (req, res) => {
-  const parsed = scopeSchema.safeParse(req.body);
+  const parsed = patchScopeSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid scopes." });
 
   // Scoped to the patient in the where clause, so another user's grant id
