@@ -177,9 +177,29 @@ export function useDeleteFood() {
  * Completion is sent as a boolean, not a date — the server stamps the time,
  * so a wrong device clock can't write a bogus one.
  */
-export type ProfileUpdate = Partial<Omit<AuthUser, "id" | "email" | "onboardedAt" | "tourCompletedAt">> & {
+/*
+  The three timestamps are omitted deliberately and come back as booleans
+  below: the client reports that a thing happened and the server decides
+  when, so a wrong device clock cannot write a bogus date and re-sending
+  cannot move an original.
+
+  confirmedAdult is spelled out here, AND passed as a plain property rather
+  than a conditional spread at the call site. Both halves are load-bearing.
+  Naming it in this type is not enough on its own: `...(x !== null ? { k: v }
+  : {})` is exempt from excess-property checking, so a field misspelled
+  inside a spread still type-checks, still goes over the wire, and is still
+  dropped by the server's strict schema without a word from either side. I
+  wrote the type first, assumed that fixed it, and only found out it had not
+  by deliberately misspelling the field and watching tsc pass. Written as
+  `confirmedAdult: isAdult ?? undefined` the check applies and the same typo
+  fails to compile, which is the version that is actually here.
+*/
+export type ProfileUpdate = Partial<
+  Omit<AuthUser, "id" | "email" | "onboardedAt" | "tourCompletedAt" | "confirmedAdultAt">
+> & {
   onboarded?: boolean;
   tourCompleted?: boolean;
+  confirmedAdult?: boolean;
 };
 
 export function useUpdateProfile() {

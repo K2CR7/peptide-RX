@@ -14,7 +14,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CADENCE_OPTIONS, DEFAULT_CADENCE, type CheckinCadence } from "../data/checkinCadence";
 import { MEDICATION_OPTIONS } from "../data/medications";
 import { INTERACTION_DISCLAIMER } from "../data/peptideInteractions";
-import { type BirthDateParts, parseBirthDate } from "../lib/birthDate";
 import { useUpdateProfile } from "../lib/queries";
 import { Button, ErrorText } from "../components/primitives";
 import { Animated, DUR, EASE, Rise, dur, useReduceMotion } from "../components/motion";
@@ -62,7 +61,7 @@ import { HIT, colors, font, radii, space, type } from "../theme";
   medications drives the interaction cautions on the stack screen, and
   cadence drives the check-in prompt.
 */
-const STEPS = ["birth", "cadence", "medications"] as const;
+const STEPS = ["adult", "cadence", "medications"] as const;
 type Step = (typeof STEPS)[number];
 
 export function OnboardingScreen({ onDone }: { onDone: () => void }) {
@@ -70,13 +69,12 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
   const updateProfile = useUpdateProfile();
 
   const [stepIndex, setStepIndex] = useState(0);
-  const [dob, setDob] = useState<BirthDateParts>({ month: "", day: "", year: "" });
+  const [isAdult, setIsAdult] = useState<boolean | null>(null);
   const [cadence, setCadence] = useState<CheckinCadence>(DEFAULT_CADENCE);
   const [medications, setMedications] = useState<string[]>([]);
   const [customMed, setCustomMed] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const parsedDob = parseBirthDate(dob);
   const step: Step = STEPS[stepIndex];
   const isLast = stepIndex === STEPS.length - 1;
 
@@ -89,7 +87,7 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
     const meds = customMed.trim() ? [...medications, customMed.trim()] : medications;
     try {
       await updateProfile.mutateAsync({
-        ...(parsedDob.date ? { dateOfBirth: parsedDob.date.toISOString() } : {}),
+        confirmedAdult: isAdult ?? undefined,
         medications: meds,
         checkinCadence: cadence,
         onboarded: true,
@@ -105,7 +103,6 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
       void finish();
       return;
     }
-    // History has a conditional follow-up; answering "no" skips straight on.
     setStepIndex((i) => i + 1);
   }
 
@@ -128,21 +125,49 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
       >
         {/* Keyed so every step remounts and replays its entrance. */}
         <View key={step} style={{ flex: 1 }}>
-          {step === "birth" && (
+          {/*
+            THIS STEP ASKED FOR A FULL DATE OF BIRTH, under the hint "Used for
+            your calorie and macro targets." There are no calorie or macro
+            targets. There were, and the date fed them; when that calculator
+            went, the hint became a sentence the app says to a new user in
+            their first thirty seconds that is not true.
+
+            Strip that away and the only thing the date was ever used for was
+            a single comparison: is this person at least 18. The month and the
+            day were never read by anything.
+
+            A full birth date is a strong identifier, and it is strongest next
+            to health data. HIPAA's Safe Harbor list names birth date among
+            the eighteen identifiers that must be removed before a record is
+            de-identified, and allows the year on its own. This app sends
+            records to clinicians. Carrying three fields to answer a yes/no
+            question is the kind of thing that is invisible until the day it
+            is not.
+
+            So it asks the question it was asking. The server stamps WHEN the
+            answer was given rather than storing a bare true, because that is
+            the part a record of consent actually needs.
+          */}
+          {step === "adult" && (
             <StepBody
               label="About you"
-              question="When were you born?"
-              hint="Used for your calorie and macro targets."
+              question="Are you 18 or over?"
             >
-              <View style={{ gap: space.md }}>
-                <View style={{ flexDirection: "row", gap: space.md }}>
-                  <DobField label="Month" value={dob.month} onChange={(v) => setDob({ ...dob, month: v })} max={2} flex={1} autoFocus />
-                  <DobField label="Day" value={dob.day} onChange={(v) => setDob({ ...dob, day: v })} max={2} flex={1} />
-                  <DobField label="Year" value={dob.year} onChange={(v) => setDob({ ...dob, year: v })} max={4} flex={1.4} />
-                </View>
-                {parsedDob.error && <ErrorText>{parsedDob.error}</ErrorText>}
-                {parsedDob.date && parsedDob.age !== null && (
-                  <Text style={type.metaSm}>That makes you {parsedDob.age}.</Text>
+              <View style={{ gap: space.sm }}>
+                <SelectRow
+                  label="Yes"
+                  selected={isAdult === true}
+                  onPress={() => setIsAdult(true)}
+                />
+                <SelectRow
+                  label="No"
+                  selected={isAdult === false}
+                  onPress={() => setIsAdult(false)}
+                />
+                {isAdult === false && (
+                  <Text style={[type.bodySm, { marginTop: space.sm }]}>
+                    This app is intended for adults.
+                  </Text>
                 )}
               </View>
             </StepBody>
@@ -374,51 +399,6 @@ function ProgressRail({ step, total, topInset }: { step: number; total: number; 
       <Text style={[type.metaSm, { marginTop: space.sm }]}>
         Step {step + 1} of {total}
       </Text>
-    </View>
-  );
-}
-
-/**
- * One part of a birth date. Three short numeric fields rather than a free-text
- * date or a picker dependency: nothing to mis-parse, and the keyboard is
- * already numeric on a phone.
- */
-function DobField({
-  label, value, onChange, max, flex, autoFocus,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  max: number;
-  flex: number;
-  autoFocus?: boolean;
-}) {
-  return (
-    <View style={{ flex, gap: space.sm }}>
-      <Text style={type.label}>{label}</Text>
-      <TextInput
-        value={value}
-        // Digits only, capped at the field's width, so the value can never
-        // become something parseBirthDate has to defend against.
-        onChangeText={(v) => onChange(v.replace(/[^0-9]/g, "").slice(0, max))}
-        placeholder={"0".repeat(max)}
-        placeholderTextColor={colors.ink3}
-        keyboardType="number-pad"
-        autoFocus={autoFocus}
-        maxLength={max}
-        style={{
-          backgroundColor: colors.panel,
-          borderWidth: 1,
-          borderColor: value ? colors.hairline2 : colors.hairline,
-          borderRadius: radii.md,
-          paddingHorizontal: space.lg,
-          minHeight: 56,
-          fontFamily: font.numeralMedium,
-          fontSize: 20,
-          color: colors.ink,
-          textAlign: "center",
-        }}
-      />
     </View>
   );
 }

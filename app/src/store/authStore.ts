@@ -23,9 +23,15 @@ export interface AuthUser {
   experience?: "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | null;
   weightKg?: number | null;
   heightCm?: number | null;
-  /** Source of truth where set; `age` below is derived from it by the server. */
+  /*
+    NO LONGER COLLECTED. Onboarding asks "Are you 18 or over?" instead, and
+    the server records when that was answered. These two stay on the type
+    because accounts created before the change still carry them and
+    /auth/me still returns them; nothing reads either.
+  */
   dateOfBirth?: string | null;
   age?: number | null;
+  confirmedAdultAt?: string | null;
   activityLevel?: "SEDENTARY" | "LIGHT" | "MODERATE" | "ACTIVE" | "VERY_ACTIVE" | null;
   nutritionGoal?: "CUT" | "MAINTAIN" | "BULK" | null;
 
@@ -42,8 +48,14 @@ export interface AuthUser {
   // skipping the tour doesn't send you back through the survey.
   onboardedAt?: string | null;
   tourCompletedAt?: string | null;
-  goals?: string[];
   medications?: string[];
+
+  /*
+    Asked for once, read by nothing, and no longer collected. Kept on the
+    type for the same reason as dateOfBirth: existing rows have values and
+    the server still returns them.
+  */
+  goals?: string[];
   usedPeptidesBefore?: boolean | null;
   priorExperienceNote?: string | null;
 }
