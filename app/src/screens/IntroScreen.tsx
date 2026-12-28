@@ -15,9 +15,15 @@ block is a fixed height and the stage is a fixed height, and neither is
 allowed to size itself to its content.
 
 The graphics are the app's own components fed sample data, not illustrations
-of them. The matrix on slide two is the same ProtocolMatrix that draws the
-home screen, and the body chart on slide three is the one in the injection
-picker. A drawn mock-up of a feature is a promise; the real component is the
+of them. The calendar on slide two is the same MonthCalendar that sits at
+the top of Stack, and the body chart on slide three is the one in the
+injection picker.
+
+Slide two was a ProtocolMatrix until the Week tab was removed, at which
+point it was advertising a screen the app no longer had. It now draws the
+component that replaced it, which is the whole reason this file insists on
+real components: the slide could not quietly keep promising something that
+was deleted. A drawn mock-up of a feature is a promise; the real component is the
 thing itself, and it cannot drift out of date.
 */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -25,12 +31,11 @@ import { Animated, Easing, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
 import { BodyFigure } from "../components/BodyFigure";
-import { ItemLane } from "../components/ItemGraphics";
-import { ProtocolMatrix } from "../components/ProtocolMatrix";
 import { LogoMark } from "../components/Logo";
 import { DUR, EASE, dur, useReduceMotion } from "../components/motion";
-import { buildMatrix } from "../lib/lanes";
-import type { CellState } from "../lib/lanes";
+import { MonthCalendar } from "../components/MonthCalendar";
+import { PillBottleIcon, VialSyringeIcon } from "../components/RouteIcons";
+import type { InjectionLog, StackItem } from "../lib/queries";
 import { ROUTE_SITES } from "../lib/injectionSites";
 import { colors, font, radii, space, type } from "../theme";
 
@@ -69,59 +74,99 @@ const DAY = 86400000;
   record sets up the first real screen — which will have one logged dose on
   it — as a disappointment.
 */
-function sampleMatrix(now: number) {
-  const items = [
-    { id: "a", peptideName: "BPC-157", scheduleDays: [1, 3, 5], startedAt: new Date(now - 40 * DAY).toISOString(), cycleOnDays: null, cycleOffDays: null },
-    { id: "b", peptideName: "MK-677", scheduleDays: [1, 2, 3, 4, 5, 6, 7], startedAt: new Date(now - 40 * DAY).toISOString(), cycleOnDays: null, cycleOffDays: null },
-    { id: "c", peptideName: "GHK-Cu", scheduleDays: [2, 4, 6], startedAt: new Date(now - 40 * DAY).toISOString(), cycleOnDays: null, cycleOffDays: null },
-  ];
+/*
+  One set of sample rows, shaped like the real thing.
 
-  const logs: { stackItemId: string; takenAt: string }[] = [];
-  for (let d = 21; d >= 1; d--) {
+  These carry a dose, a unit and a route they did not need before, because
+  the calendar reads all three and the matrix read none of them. The cost
+  of feeding a real component real-shaped data is three extra fields; the
+  alternative is a drawing of the app, which goes stale silently.
+*/
+function sampleItems(now: number): StackItem[] {
+  const base = {
+    dosesPerDay: 1,
+    startedAt: new Date(now - 40 * DAY).toISOString(),
+    cycleOnDays: null,
+    cycleOffDays: null,
+    archivedAt: null,
+  };
+  return [
+    { ...base, id: "a", peptideName: "BPC-157", dose: 250, unit: "mcg", frequency: "Mon, Wed, Fri", route: "SubQ", scheduleDays: [1, 3, 5] },
+    { ...base, id: "b", peptideName: "MK-677", dose: 10, unit: "mg", frequency: "Daily", route: "Oral", scheduleDays: [1, 2, 3, 4, 5, 6, 7] },
+    { ...base, id: "c", peptideName: "GHK-Cu", dose: 2, unit: "mg", frequency: "Tue, Thu, Sat", route: "SubQ", scheduleDays: [2, 4, 6] },
+  ];
+}
+
+function sampleLogs(now: number, items: StackItem[]): InjectionLog[] {
+  const out: InjectionLog[] = [];
+  for (let d = 28; d >= 1; d--) {
     const date = new Date(now - d * DAY);
     const dow = date.getDay() === 0 ? 7 : date.getDay();
     items.forEach((item) => {
       if (!item.scheduleDays.includes(dow)) return;
-      // A couple of deliberate gaps, so the picture has something to say.
+      // Deliberate gaps, so the picture has something to say.
       if (d === 9 || (d === 14 && item.id === "b") || (d === 4 && item.id === "c")) return;
-      logs.push({ stackItemId: item.id, takenAt: date.toISOString() });
+      out.push({
+        id: `${item.id}-${d}`,
+        stackItemId: item.id,
+        site: null,
+        takenAt: date.toISOString(),
+        notes: null,
+      });
     });
   }
-
-  return buildMatrix(items, logs, 21, new Date(now));
+  return out;
 }
 
 /* ----------------------------------------------------------------- stages */
 
-function StackStage({ now }: { now: number }) {
-  const matrix = useMemo(() => sampleMatrix(now), [now]);
+function StackStage() {
+  /*
+    These mirror the real stack row: amount on its own line at numeral
+    weight, the standing arrangement quietly beneath, and the route drawn
+    as the object you pick up. The row used to carry a 21-day lane under
+    each item and a dose off to the right; both are gone from the app, so
+    both are gone from here. A slide that shows a layout the app no longer
+    has is a promise it cannot keep.
+  */
   const rows = [
-    { name: "BPC-157", dose: "1 mg", schedule: "Mon · Wed · Fri" },
-    { name: "MK-677", dose: "25 mg", schedule: "Every day" },
-    { name: "GHK-Cu", dose: "2 mg", schedule: "Tue · Thu · Sat" },
+    { name: "BPC-157", value: "250", unit: "mcg", schedule: "Mon · Wed · Fri", route: "SubQ" },
+    { name: "MK-677", value: "10", unit: "mg", schedule: "Every day", route: "Oral" },
+    { name: "GHK-Cu", value: "2", unit: "mg", schedule: "Tue · Thu · Sat", route: "SubQ" },
   ];
 
   return (
     <View style={{ alignSelf: "stretch", gap: space.sm }}>
-      {rows.map((row, i) => (
+      {rows.map((row) => (
         <View
           key={row.name}
           style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 12,
             backgroundColor: colors.panel,
             borderWidth: 1,
             borderColor: colors.hairline,
             borderRadius: radii.lg,
             paddingVertical: space.sm,
             paddingHorizontal: space.md,
-            gap: 5,
           }}
         >
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
+          <View style={{ flex: 1 }}>
             <Text style={type.headingSm}>{row.name}</Text>
-            <Text style={[type.statSm, { color: colors.ink }]}>{row.dose}</Text>
+            <Text style={{ marginTop: 3 }}>
+              <Text style={{ fontFamily: font.numeralMedium, fontSize: 17, color: colors.ink }}>{row.value}</Text>
+              <Text style={{ fontFamily: font.regular, fontSize: 13, color: colors.ink3 }}>{" " + row.unit}</Text>
+            </Text>
+            <Text style={type.metaSm}>
+              {row.schedule} · {row.route}
+            </Text>
           </View>
-          <Text style={type.metaSm}>{row.schedule}</Text>
-          <ItemLane cells={matrix.lanes[i]?.cells ?? []} days={21} />
+          {row.route === "Oral" ? (
+            <PillBottleIcon size={25} color={colors.signalInk} />
+          ) : (
+            <VialSyringeIcon size={25} color={colors.signalInk} />
+          )}
         </View>
       ))}
     </View>
@@ -129,7 +174,10 @@ function StackStage({ now }: { now: number }) {
 }
 
 function MatrixStage({ now }: { now: number }) {
-  const matrix = useMemo(() => sampleMatrix(now), [now]);
+  const record = useMemo(() => {
+    const items = sampleItems(now);
+    return { items, logs: sampleLogs(now, items) };
+  }, [now]);
   return (
     <View
       style={{
@@ -141,7 +189,7 @@ function MatrixStage({ now }: { now: number }) {
         padding: space.lg,
       }}
     >
-      <ProtocolMatrix matrix={matrix} />
+      <MonthCalendar items={record.items} logs={record.logs} />
     </View>
   );
 }
@@ -288,13 +336,13 @@ const SLIDES: Slide[] = [
   {
     key: "stack",
     title: "Everything you're running",
-    body: "Each compound with its dose, its schedule and any on-off cycle, plus three weeks of whether you took it.",
-    stage: ({ now }) => <StackStage now={now} />,
+    body: "Each compound with its dose, its schedule and any on-off cycle, beside the month that shows whether you took it.",
+    stage: () => <StackStage />,
   },
   {
     key: "matrix",
     title: "See where you slip",
-    body: "One row per peptide, one column per day. A gap every Thursday is obvious here and invisible in a percentage.",
+    body: "A month at a time. Tap any day for what it owed and what actually went in. A gap every Thursday is obvious here and invisible in a percentage.",
     stage: ({ now }) => <MatrixStage now={now} />,
   },
   {

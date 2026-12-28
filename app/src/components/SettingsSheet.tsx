@@ -285,6 +285,16 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
 
           {/* ------------------------------------------------------- Tutorial */}
           <View style={{ gap: space.md }}>
+            {/*
+              SHARING IS NOT IN HERE ANY MORE. It was a row called
+              "Providers and messages" that opened a modal holding both
+              sides of the feature. It is now the Care tab, because a
+              feature nobody finds is a feature that is not there, and
+              Settings is where you change something you already set up.
+
+              The row is not kept as a shortcut: two doors into one feature
+              is how somebody ends up unsure which of them is the real one.
+            */}
             <SectionLabel>Tutorial</SectionLabel>
             <Text style={type.bodySm}>
               Nothing you've logged is affected.

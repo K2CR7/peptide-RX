@@ -10,12 +10,11 @@ The faded ground is a single radial wash of the signal green at very low
 alpha, drawn rather than imported, so it belongs to the same world as the
 icons instead of looking like stock art dropped in.
 */
-import { useWindowDimensions, View, Text } from "react-native";
+import { useWindowDimensions, View, Text, Pressable } from "react-native";
 import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Button } from "../components/primitives";
 import { Rise, DUR } from "../components/motion";
-import { colors, font, space, type } from "../theme";
+import { radii, colors, font, space, type } from "../theme";
 
 export function QuoteScreen({ onContinue }: { onContinue: () => void }) {
   const insets = useSafeAreaInsets();
@@ -68,8 +67,45 @@ export function QuoteScreen({ onContinue }: { onContinue: () => void }) {
           <Text style={[type.label, { color: colors.signalInk }]}>Lao Tzu</Text>
         </Rise>
 
+        {/*
+          Not the app's standard filled button.
+
+          Everywhere else a solid teal button means "this is the action",
+          competing with whatever else is on screen. Here there is nothing
+          to compete with: the screen is a quote and one way forward. A
+          filled slab under it reads as a form control bolted to a poster,
+          so the button steps back to an outline and lets the type carry
+          the page.
+        */}
         <Rise delay={1750} duration={DUR.enter} style={{ marginTop: space.lg }}>
-          <Button label="I'm ready" onPress={onContinue} />
+          <Pressable
+            onPress={onContinue}
+            accessibilityRole="button"
+            style={({ pressed }) => ({
+              alignSelf: "flex-start",
+              minHeight: 52,
+              paddingHorizontal: 30,
+              alignItems: "center",
+              justifyContent: "center",
+              borderRadius: radii.md,
+              borderWidth: 1,
+              borderColor: colors.edge,
+              backgroundColor: pressed ? colors.signalFaint : "transparent",
+              opacity: pressed ? 0.9 : 1,
+            })}
+          >
+            <Text
+              style={{
+                fontFamily: font.medium,
+                fontSize: 15,
+                letterSpacing: 1.1,
+                textTransform: "uppercase",
+                color: colors.signalInk,
+              }}
+            >
+              I'm ready
+            </Text>
+          </Pressable>
         </Rise>
       </View>
     </View>

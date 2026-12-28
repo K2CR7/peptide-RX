@@ -1,0 +1,315 @@
+/*
+A patient's record, as their provider sees it.
+
+READ ONLY BY CONSTRUCTION, not by hiding controls. There is no logging, no
+editing and no adding here because the API has no path that would accept
+it from this account -- the mutating routes never look at the `patient`
+parameter, so a provider's write can only ever land on their own record.
+This screen simply has nothing to offer that the server would honour.
+
+WHAT IS ABSENT IS AS IMPORTANT AS WHAT IS HERE. A category the patient did
+not share comes back refused, so rather than show an error where a panel
+should be, the section says plainly that it was not shared. A provider
+should be able to tell "they are not sharing this" from "they have nothing
+here" -- those lead to completely different conversations.
+*/
+import { useMemo, useState } from "react";
+import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { BodyDay, type DayDose } from "./BodyDay";
+import { MonthCalendar } from "./MonthCalendar";
+import { PhoneModalFrame } from "./PhoneModalFrame";
+import { NasalSprayIcon, PillBottleIcon, VialSyringeIcon } from "./RouteIcons";
+import { getRouteKey } from "../lib/injectionSites";
+import { doseParts } from "../lib/dose";
+import {
+  type ShareGrant,
+  usePatientCheckins,
+  usePatientLogs,
+  usePatientNutritionLogs,
+  usePatientStack,
+} from "../lib/sharing";
+import { SectionLabel } from "./primitives";
+import { HIT, colors, font, radii, space, type } from "../theme";
+
+function RouteMark({ route }: { route: string | null | undefined }) {
+  const key = getRouteKey(route);
+  if (key === "Oral") return <PillBottleIcon size={22} color={colors.signalInk} />;
+  if (key === "Nasal spray") return <NasalSprayIcon size={22} color={colors.signalInk} />;
+  return <VialSyringeIcon size={22} color={colors.signalInk} />;
+}
+
+/** The standard white panel this sheet puts each section in. */
+function Panel({ children }: { children: React.ReactNode }) {
+  return (
+    <View
+      style={{
+        borderWidth: 1,
+        borderColor: colors.hairline,
+        backgroundColor: colors.panel,
+        borderRadius: radii.md,
+        padding: space.lg,
+        gap: space.sm,
+      }}
+    >
+      {children}
+    </View>
+  );
+}
+
+/*
+  One row of a check-in. Weight, energy and mood are the three the patient
+  is asked for every time, so they are the three a provider reads down a
+  column -- notes and tags are the patient's own words and belong in the
+  conversation, not summarised into a row by this screen.
+
+  PHOTOS ARE NOT DRAWN HERE EVEN WHEN GRANTED. They are a separate scope
+  for a reason, the server strips them from this payload unless they were
+  shared, and putting somebody's progress photographs on a list view is a
+  decision that deserves its own screen rather than arriving as a side
+  effect of opening a record.
+*/
+function CheckinRow({
+  entry, first,
+}: {
+  entry: { createdAt: string; weightKg: number | null; energy: number | null; mood: number | null };
+  first: boolean;
+}) {
+  const when = new Date(entry.createdAt);
+  const bits = [
+    entry.weightKg !== null ? `${entry.weightKg.toFixed(1)} kg` : null,
+    entry.energy !== null ? `energy ${entry.energy}` : null,
+    entry.mood !== null ? `mood ${entry.mood}` : null,
+  ].filter(Boolean);
+  return (
+    <View
+      style={{
+        paddingVertical: space.sm,
+        borderTopWidth: first ? 0 : 1,
+        borderTopColor: colors.hairline,
+      }}
+    >
+      <Text style={{ fontFamily: font.medium, fontSize: 14, color: colors.ink }}>
+        {when.toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+      </Text>
+      <Text style={type.metaSm}>{bits.length ? bits.join(" · ") : "No measurements"}</Text>
+    </View>
+  );
+}
+
+/** A section the patient chose not to share. Stated, not errored. */
+function NotShared({ what }: { what: string }) {
+  return (
+    <View
+      style={{
+        borderWidth: 1,
+        borderColor: colors.hairline,
+        borderStyle: "dashed",
+        borderRadius: radii.md,
+        padding: space.lg,
+      }}
+    >
+      <Text style={type.meta}>{what} are not shared with you.</Text>
+    </View>
+  );
+}
+
+export function PatientRecordSheet({
+  grant, onClose,
+}: {
+  grant: ShareGrant | null;
+  onClose: () => void;
+}) {
+  const patientId = grant?.patient?.id ?? null;
+  const stack = usePatientStack(grant?.scopeStack ? patientId : null);
+  const logs = usePatientLogs(grant?.scopeLogs ? patientId : null);
+  const checkins = usePatientCheckins(patientId, !!grant?.scopeCheckins);
+  const nutrition = usePatientNutritionLogs(patientId, !!grant?.scopeNutrition);
+
+  const items = stack.data ?? [];
+  const entries = checkins.data ?? [];
+
+  /*
+    THE DAY THE PROVIDER IS LOOKING AT.
+
+    The calendar already had a selected day and already wrote out which
+    peptides were due on it and how many went in. What it could not say is
+    WHERE, and where is the whole question a rotation chart answers: three
+    doses in three places and three doses in one place produce the same
+    "3/3" on every list in this app.
+
+    Starts on today, which is the day the calendar opens on, so the figure
+    below it is never showing a different date from the grid above it.
+  */
+  const [day, setDay] = useState(() => new Date());
+
+  const dayDoses: DayDose[] = useMemo(() => {
+    const names = new Map(items.map((i) => [i.id, i.peptideName]));
+    return (logs.data ?? [])
+      .filter((l) => {
+        const t = new Date(l.takenAt);
+        return (
+          t.getFullYear() === day.getFullYear() &&
+          t.getMonth() === day.getMonth() &&
+          t.getDate() === day.getDate()
+        );
+      })
+      .map((l) => ({ site: l.site, peptideName: names.get(l.stackItemId) ?? "Dose" }));
+  }, [logs.data, items, day]);
+  const who = grant?.patient?.name || grant?.patient?.email || "Patient";
+
+  return (
+    <Modal visible={grant !== null} animationType="slide" onRequestClose={onClose}>
+      <PhoneModalFrame backgroundColor={colors.bg}>
+        <ScrollView contentContainerStyle={{ padding: space.xl, paddingBottom: space.section, gap: space.lg }}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <View style={{ flex: 1 }}>
+              <Text style={type.title} numberOfLines={1}>{who}</Text>
+              <Text style={type.metaSm}>Read only</Text>
+            </View>
+            <Pressable onPress={onClose} hitSlop={HIT} accessibilityRole="button" accessibilityLabel="Close">
+              <Text style={{ fontFamily: font.medium, fontSize: 15, color: colors.ink2 }}>Done</Text>
+            </Pressable>
+          </View>
+
+          {!grant?.scopeStack ? (
+            <NotShared what="Stack items" />
+          ) : items.length === 0 ? (
+            <Text style={type.meta}>Nothing in their stack.</Text>
+          ) : (
+            <View
+              style={{
+                borderWidth: 1,
+                borderColor: colors.hairline,
+                backgroundColor: colors.panel,
+                borderRadius: radii.md,
+                overflow: "hidden",
+              }}
+            >
+              {items.map((item, i) => (
+                <View
+                  key={item.id}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 12,
+                    padding: space.md,
+                    borderTopWidth: i === 0 ? 0 : 1,
+                    borderTopColor: colors.hairline,
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={type.headingSm}>{item.peptideName}</Text>
+                    <Text style={{ marginTop: 3 }}>
+                      <Text style={{ fontFamily: font.numeralMedium, fontSize: 16, color: colors.ink }}>
+                        {doseParts(item.dose, item.unit).value}
+                      </Text>
+                      <Text style={{ fontFamily: font.regular, fontSize: 13, color: colors.ink3 }}>
+                        {" " + doseParts(item.dose, item.unit).unit}
+                      </Text>
+                    </Text>
+                    <Text style={type.metaSm} numberOfLines={1}>
+                      {item.frequency}
+                      {item.route ? ` · ${item.route}` : ""}
+                    </Text>
+                  </View>
+                  <RouteMark route={item.route} />
+                </View>
+              ))}
+            </View>
+          )}
+
+          <SectionLabel>Schedule</SectionLabel>
+
+          {/*
+            The calendar needs both halves to mean anything: the schedule
+            comes from the stack and whether it happened comes from the
+            logs. With only one of the two shared it would draw a month of
+            days that all look the same, which is worse than saying nothing.
+          */}
+          {grant?.scopeStack && grant?.scopeLogs ? (
+            <View
+              style={{
+                borderWidth: 1,
+                borderColor: colors.hairline,
+                backgroundColor: colors.panel,
+                borderRadius: radii.md,
+                padding: space.lg,
+              }}
+            >
+              <MonthCalendar items={items} logs={logs.data ?? []} onPick={setDay} />
+            </View>
+          ) : (
+            <NotShared what="Doses" />
+          )}
+
+          {/*
+            Under the calendar rather than beside it, because it is an
+            answer to the question the calendar just asked: you tapped a
+            date, here is that date on the body. Gated on the same two
+            scopes as the calendar -- it is drawn entirely from the logs,
+            and the peptide names on the key come from the stack.
+          */}
+          {grant?.scopeStack && grant?.scopeLogs && (
+            <Panel>
+              <Text style={{ fontFamily: font.medium, fontSize: 14, color: colors.ink }}>
+                {day.toLocaleDateString(undefined, {
+                  weekday: "long",
+                  month: "short",
+                  day: "numeric",
+                })}
+              </Text>
+              <BodyDay doses={dayDoses} />
+            </Panel>
+          )}
+
+          {/*
+            CHECK-INS AND FUEL, which the patient has to turn on: both
+            default to off when an invite is minted, so most records will
+            say they are not shared and that is the feature rather than a
+            gap. See the note at the top of this file for why a withheld
+            category is stated instead of hidden.
+          */}
+          <SectionLabel>Check-ins</SectionLabel>
+
+          {!grant?.scopeCheckins ? (
+            <NotShared what="Check-ins" />
+          ) : entries.length === 0 ? (
+            <Panel>
+              <Text style={type.meta}>No check-ins yet.</Text>
+            </Panel>
+          ) : (
+            <Panel>
+              {entries.slice(0, 12).map((c, i) => (
+                <CheckinRow key={c.id} entry={c} first={i === 0} />
+              ))}
+              {entries.length > 12 && (
+                <Text style={type.metaSm}>Showing the 12 most recent of {entries.length}.</Text>
+              )}
+            </Panel>
+          )}
+
+          <SectionLabel>Fuel</SectionLabel>
+
+          {!grant?.scopeNutrition ? (
+            <NotShared what="Nutrition logs" />
+          ) : (
+            <Panel>
+              {/*
+                A count, not the meals. What a provider wants from this
+                category at a glance is whether the person is logging at
+                all; the detail of what they ate is a conversation, and
+                rendering somebody's full food diary into a read-only
+                scroll is a different screen from this one.
+              */}
+              <Text style={type.meta}>
+                {(nutrition.data?.length ?? 0) === 0
+                  ? "Nothing logged yet."
+                  : `${nutrition.data?.length} meals logged.`}
+              </Text>
+            </Panel>
+          )}
+        </ScrollView>
+      </PhoneModalFrame>
+    </Modal>
+  );
+}

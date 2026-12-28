@@ -10,6 +10,15 @@ export interface AuthUser {
   id: string;
   email: string;
   name?: string | null;
+  /*
+    Which app this account gets: the four patient tabs plus Care, or the
+    provider's Patients and Messages. Optional, because a client holding a
+    user cached from before the field existed must keep working -- absent
+    reads as PATIENT, which is what that account was.
+
+    It is NOT a permission. See the note in MainTabs.
+  */
+  role?: "PATIENT" | "CLINICIAN";
   sex?: "Male" | "Female" | null;
   experience?: "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | null;
   weightKg?: number | null;
@@ -62,7 +71,12 @@ interface AuthState {
   /** True when we hold a token but couldn't reach the server to use it. */
   serverUnreachable: boolean;
   hydrate: () => Promise<void>;
-  signUp: (email: string, password: string, name?: string) => Promise<void>;
+  signUp: (
+    email: string,
+    password: string,
+    name?: string,
+    role?: "PATIENT" | "CLINICIAN",
+  ) => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   refresh: () => Promise<RefreshOutcome>;
@@ -161,8 +175,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  signUp: async (email, password, name) => {
-    const data = await authFetch("/auth/signup", { email, password, name });
+  signUp: async (email, password, name, role) => {
+    const data = await authFetch("/auth/signup", { email, password, name, role });
     await secureStorage.setItem(REFRESH_TOKEN_KEY, data.refreshToken);
     set({ user: data.user, accessToken: data.accessToken, serverUnreachable: false });
   },

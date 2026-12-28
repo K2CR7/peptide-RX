@@ -363,3 +363,61 @@ export function ApertureIcon({ size = 30, color, weight = 1.8 }: IconProps & { w
     </Svg>
   );
 }
+
+/*
+  THE SHARING TABS.
+
+  CareIcon is one figure with a second behind it rather than a stethoscope
+  or a cross, because the tab is "who can see this", not "medicine". The
+  app is deliberately not a clinical instrument and a caduceus on the tab
+  bar would be the one place it claimed otherwise. It also has to read as a
+  sibling of VialIcon and TrendIcon at 21px, which rules out anything with
+  interior detail.
+
+  PeopleIcon is the same drawing with both figures at full weight: the
+  clinician's list is several people, not one person plus context.
+*/
+export function CareIcon({ size = 22, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle cx={9.5} cy={8} r={3.4} stroke={color} strokeWidth={STROKE} />
+      <Path
+        d="M3.5 19.5c0-3.1 2.7-5.3 6-5.3s6 2.2 6 5.3"
+        stroke={color}
+        strokeWidth={STROKE}
+        strokeLinecap="round"
+      />
+      <Path d="M16.4 5.2a3.4 3.4 0 0 1 0 5.6" stroke={color} strokeWidth={STROKE} strokeLinecap="round" />
+      <Path d="M18.2 14.9c1.5.8 2.3 2.1 2.3 3.8" stroke={color} strokeWidth={STROKE} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+export function PeopleIcon({ size = 22, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle cx={9} cy={8} r={3.3} stroke={color} strokeWidth={STROKE} />
+      <Path d="M3 19.5c0-3 2.7-5.2 6-5.2s6 2.2 6 5.2" stroke={color} strokeWidth={STROKE} strokeLinecap="round" />
+      <Circle cx={17.4} cy={7.2} r={2.5} stroke={color} strokeWidth={STROKE} />
+      <Path d="M16 13.6c2.8-.3 5 1.6 5 4.3" stroke={color} strokeWidth={STROKE} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+/*
+  A single bubble, not two overlapping ones. There are exactly two people in
+  any conversation this app has, and the stacked-bubbles glyph reads as a
+  forum.
+*/
+export function ChatIcon({ size = 22, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M20 12.8c0 3.6-3.6 6.5-8 6.5a9.6 9.6 0 0 1-2.6-.35L4.6 20.5l1.1-3.1A6.1 6.1 0 0 1 4 12.8c0-3.6 3.6-6.5 8-6.5s8 2.9 8 6.5Z"
+        stroke={color}
+        strokeWidth={STROKE}
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}

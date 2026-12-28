@@ -31,11 +31,13 @@ import { colors } from "../theme";
  */
 const STOPS: TourStop[] = [
   {
-    id: "today-ring",
+    id: "today-body",
     tab: "Today",
     title: "Today",
     body:
-      "Tap where on your body a dose went to log it. Filled marks are today; the dashed ring is where your rotation goes next.",
+      "Tap your body where a dose went. A filled mark with a number is something you logged today, " +
+      "and the key underneath says which peptide it was. The dashed ring is where your rotation goes " +
+      "next, and that site is named under the figure.",
   },
   {
     id: "stack-add",
@@ -47,11 +49,14 @@ const STOPS: TourStop[] = [
     actionHint: "Tap Add and enter something you're taking.",
   },
   {
-    id: "week-grid",
-    tab: "Week",
-    title: "Week",
+    id: "stack-calendar",
+    tab: "Stack",
+    title: "Schedule",
     body:
-      "One row per peptide, one column per day. Logged, missed, due and off-cycle each carry their own mark.",
+      "The month, under your stack. Tap any day to see what it owed and what actually went in.",
+    // Only drawn once there is a stack to draw it for, so a user who
+    // skipped the step above never meets a caption pointing at nothing.
+    skipIfMissing: true,
   },
   {
     id: "progress-checkin",
@@ -67,6 +72,14 @@ const STOPS: TourStop[] = [
     body:
       "Calorie and macro targets from your profile, the nutrients your goals lean on, and a " +
       "meal builder that works to them.",
+  },
+  {
+    id: "care-invite",
+    tab: "Care",
+    title: "Care",
+    body:
+      "Invite someone to see your record. You pick what they can see, they get a code, and you " +
+      "can end it whenever you want.",
   },
 ];
 

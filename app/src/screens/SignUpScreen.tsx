@@ -10,6 +10,7 @@ export function SignUpScreen({ onNavigateSignIn }: { onNavigateSignIn: () => voi
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [role, setRole] = useState<"PATIENT" | "CLINICIAN">("PATIENT");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -17,7 +18,7 @@ export function SignUpScreen({ onNavigateSignIn }: { onNavigateSignIn: () => voi
     setError(null);
     setLoading(true);
     try {
-      await signUp(email.trim(), password, name.trim() || undefined);
+      await signUp(email.trim(), password, name.trim() || undefined, role);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Sign up failed");
     } finally {
@@ -61,6 +62,40 @@ export function SignUpScreen({ onNavigateSignIn }: { onNavigateSignIn: () => voi
         onChangeText={setPassword}
         style={inputStyle}
       />
+
+      {/*
+        WHICH APP THIS ACCOUNT GETS.
+
+        Asked here rather than inferred later, because the two sides are
+        different products: a provider has no stack, no check-ins and no
+        macros, and sending one through a survey that asks their body
+        weight is the first thing the app would say to them.
+
+        It grants nothing. A provider account can read exactly what a brand
+        new patient account can -- nothing -- until a patient creates a
+        grant, picks its categories and hands over a code. Someone who
+        picks the wrong one here gets different tabs and an empty list, so
+        the honest control is a plain choice rather than a verification
+        flow this product has no business running.
+      */}
+      <View style={{ gap: 6, marginTop: space.xs }}>
+        <Text style={type.label}>I AM</Text>
+        <View style={{ flexDirection: "row", gap: space.sm }}>
+          <RoleChoice
+            label="Tracking my own"
+            detail="The full app"
+            on={role === "PATIENT"}
+            onPress={() => setRole("PATIENT")}
+          />
+          <RoleChoice
+            label="A provider"
+            detail="Invited to view"
+            on={role === "CLINICIAN"}
+            onPress={() => setRole("CLINICIAN")}
+          />
+        </View>
+      </View>
+
       <ErrorText>{error}</ErrorText>
       <Button
         label="Create account"
@@ -100,3 +135,56 @@ const inputStyle = {
   fontSize: 15,
   color: colors.ink,
 };
+
+/*
+  A two-up choice, not a switch and not a dropdown. Both options have to
+  be readable at once: the person reading this does not yet know the app
+  has two sides, so an unexpanded control showing only the default would
+  never be opened.
+
+  The border and the weight carry the selection, with the tint only
+  repeating it -- the rule the whole app follows, because amber and red
+  measure 2.2 dE apart under deuteranopia and nothing here may be legible
+  by colour alone.
+*/
+function RoleChoice({
+  label, detail, on, onPress,
+}: {
+  label: string;
+  detail: string;
+  on: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ selected: on }}
+      accessibilityLabel={`${label}. ${detail}`}
+      style={({ pressed }) => ({
+        flex: 1,
+        borderWidth: on ? 1.5 : 1,
+        borderColor: on ? colors.signalInk : colors.hairline,
+        backgroundColor: on ? colors.signalFaint : colors.panel,
+        borderRadius: radii.md,
+        paddingVertical: 10,
+        paddingHorizontal: 12,
+        minHeight: 56,
+        justifyContent: "center",
+        gap: 1,
+        opacity: pressed ? 0.8 : 1,
+      })}
+    >
+      <Text
+        style={{
+          fontFamily: on ? font.bold : font.medium,
+          fontSize: 14,
+          color: on ? colors.signalInk : colors.ink,
+        }}
+      >
+        {label}
+      </Text>
+      <Text style={{ fontFamily: font.regular, fontSize: 12, color: colors.ink3 }}>{detail}</Text>
+    </Pressable>
+  );
+}
