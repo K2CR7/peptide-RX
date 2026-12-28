@@ -28,7 +28,7 @@ export function SignInScreen({ onNavigateSignUp }: { onNavigateSignUp: () => voi
     <View style={{ flex: 1, backgroundColor: colors.bg, justifyContent: "center", padding: 24, gap: 12 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
         <LogoTile size={40} />
-        <Text style={type.label}>PEPTIDE RX</Text>
+        <Text style={type.label}>Peptide RX</Text>
       </View>
       <Text style={{ fontFamily: font.numeral, fontSize: 38, color: colors.ink, letterSpacing: -0.5, marginBottom: 12 }}>
         Welcome back

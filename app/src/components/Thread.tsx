@@ -95,9 +95,12 @@ export function Thread({
   meId,
   bottomInset = space.lg,
   keyboardOffset = 0,
+  focusSignal = 0,
 }: {
   grantId: string | null;
   meId: string;
+  /** Bump to put the cursor in the composer -- from the Get help sheet. */
+  focusSignal?: number;
   /** Room for a tab bar when this is a screen rather than a sheet. */
   bottomInset?: number;
   /** Height of whatever sits above this, so the keyboard lift is honest. */
@@ -109,6 +112,10 @@ export function Thread({
   const [outbox, setOutbox] = useState<Outgoing[]>([]);
   const [revealed, setRevealed] = useState<string | null>(null);
   const scroller = useRef<ScrollView>(null);
+  const input = useRef<TextInput>(null);
+  useEffect(() => {
+    if (focusSignal > 0) input.current?.focus();
+  }, [focusSignal]);
 
   /*
     WHERE THE READER IS, which decides whether a new message is allowed to
@@ -359,6 +366,7 @@ export function Thread({
               }}
             >
               <TextInput
+                ref={input}
                 value={draft}
                 onChangeText={setDraft}
                 placeholder="Message"
@@ -522,7 +530,7 @@ function Bubble({
             opacity: pressed ? 0.7 : 1,
           })}
         >
-          <Text style={{ fontFamily: font.bold, fontSize: 11, color: colors.amber, letterSpacing: 0.2 }}>
+          <Text style={{ fontFamily: font.medium, fontSize: 13, color: colors.amber }}>
             Not sent. Tap to try again.
           </Text>
         </Pressable>

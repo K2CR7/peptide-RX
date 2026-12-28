@@ -559,7 +559,7 @@ function Thumb({ uri, index, onRemove }: { uri: string; index: number; onRemove:
         accessibilityLabel={`Remove photo ${index + 1}`}
         style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, minHeight: 32, justifyContent: "center" })}
       >
-        <Text style={{ fontFamily: font.medium, fontSize: 12, color: colors.ink3, textAlign: "center" }}>Remove</Text>
+        <Text style={{ fontFamily: font.medium, fontSize: 13, color: colors.ink3, textAlign: "center" }}>Remove</Text>
       </Pressable>
     </Animated.View>
   );

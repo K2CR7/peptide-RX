@@ -58,17 +58,19 @@ counting stays per route underneath, so merging the DRAWING never merges the
 cycles. Which of those places is live at any moment is decided by the dose
 you picked, not by which peptide was added last.
 
-THE LIST IS STILL THERE. Tap targets on a diagram are poor for screen
-readers, and this is the only control for an action that matters, so the
-dose list below this panel remains a complete parallel path and
-`Choose from a list` opens the full picker unchanged.
+THE ROWS ARE THE PARALLEL PATH. Tap targets on a diagram are poor for screen
+readers, and this is the only control for an action that matters, so every
+outstanding dose is also a labelled row under the figure. Choosing a row
+outlines where it may go, and for a one-place route opens its Log card.
 */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, Platform, Pressable, Text, View } from "react-native";
 import type { ViewStyle } from "react-native";
 import Svg, { Circle, G, Text as SvgLabel } from "react-native-svg";
 import { BodyCloud } from "./BodyCloud";
-import { GlassButton } from "./GlassButton";
+import { CheckMark } from "./icons";
+import { Button } from "./primitives";
+import { RouteMark } from "./RouteIcons";
 import { EASE, useReduceMotion } from "./motion";
 import type { BodyView, InjectionSite, RouteKey } from "../lib/injectionSites";
 import { ROUTE_SITES } from "../lib/injectionSites";
@@ -115,8 +117,8 @@ const clamp = (lo: number, hi: number, v: number) => Math.max(lo, Math.min(hi, v
   not a target.
 
   So they overlap, deliberately, and the honest position has not changed:
-  the head is too small to pin reliably by touch, and `Choose from a list`
-  is the reliable way to log an oral or nasal dose. What HAS changed is that
+  the head is too small to pin reliably by touch, so choosing an oral or
+  nasal dose's row opens its card without a tap on the head. What HAS changed is that
   the bigger figure roughly doubles the usable size of both, which takes
   this from unusable to awkward.
 */
@@ -167,7 +169,6 @@ interface Props {
   /** Outstanding doses, deduped by item, for the confirm bar. */
   pending: PendingDose[];
   onLog: (stackItemId: string, site: string) => void;
-  onOpenList: () => void;
 }
 
 export function BodyToday({
@@ -180,7 +181,6 @@ export function BodyToday({
   due,
   pending,
   onLog,
-  onOpenList,
 }: Props) {
   /*
     Measured, not assumed. The sibling week grid learned this the expensive
@@ -282,6 +282,14 @@ export function BodyToday({
     setSelected(null);
     if (!to) return;
     const mine = ROUTE_SITES[p.routeKey];
+    /*
+      A route with one place (oral, nasal) has nothing to choose, and its
+      place is the hardest thing on the figure to hit: the mouth and nose
+      targets overlap. So choosing the row opens its Log card straight
+      away. This is what the removed list picker used to be the only
+      reliable path for.
+    */
+    if (mine.length === 1) setSelected(mine[0].id);
     if (mine.some((s) => s.view === view)) return;
     const other = mine[0];
     if (!other) return;
@@ -587,19 +595,35 @@ export function BodyToday({
             figureH={figureH}
             scale={scale}
           >
-            <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" }}>
-              <Text style={type.headingSm}>{selectedSite.label}</Text>
-              <Text style={type.metaSm}>
+            {/*
+              Name, then when, then what it is. Three lines rather than a
+              name and a timestamp jammed onto one baseline, which at this
+              card's width wrapped the timestamp under itself.
+            */}
+            <View style={{ gap: 2 }}>
+              <Text style={type.heading}>{selectedSite.label}</Text>
+              <Text style={type.meta}>
                 {recency(selectedSite, usedToday[selectedSite.id] ?? 0, daysSince.get(selectedSite.id))}
               </Text>
             </View>
-    
-            <Text style={type.meta}>{selectedSite.desc}</Text>
-    
+
+            <Text style={type.bodySm}>{selectedSite.desc}</Text>
+
+            {/*
+              A plain primary button, one per dose that can go here.
+
+              This was a "glass" button: a translucent teal pane with a lit
+              top edge and a shadow, sitting inside a card that is itself
+              glass. Glass on glass is the one thing every guideline for the
+              material says not to do, and a see-through button is a strange
+              way to draw the single control on the card that writes a
+              medical record. Solid, full width, the same button as every
+              other primary action in the app.
+            */}
             {offers.length > 0 ? (
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+              <View style={{ gap: space.sm }}>
                 {offers.map((p) => (
-                  <GlassButton
+                  <Button
                     key={p.stackItemId}
                     label={`Log ${p.name}`}
                     accessibilityLabel={`Log ${p.name} at ${selectedSite.label}`}
@@ -723,8 +747,20 @@ export function BodyToday({
         about two different peptides, which is exactly what the caption
         under the old figure managed to do.
       */}
+      {/*
+        THE PICKER ROWS.
+
+        A radio group of solid cards, one per dose still due: the route's
+        own icon in a tinted tile, the name, and where its rotation goes
+        next. Choosing one is shown three ways at once -- a 1.5px deep-teal
+        edge, a teal wash and a check -- so it never rests on colour alone.
+
+        There used to be a "Choose from a list" link under these, which
+        opened a second, full-screen site picker for the first dose. It was
+        a slower copy of what this block already does, so it is gone.
+      */}
       {pending.length > 0 && (
-        <View style={{ gap: space.xs, alignSelf: "stretch" }}>
+        <View accessibilityRole="radiogroup" style={{ gap: space.sm, alignSelf: "stretch" }}>
           {pending.map((p) => {
             const on = p.stackItemId === picked;
             const where = nexts.find((n) => n.stackItemId === p.stackItemId)?.site;
@@ -732,60 +768,68 @@ export function BodyToday({
               <Pressable
                 key={p.stackItemId}
                 onPress={() => choose(p)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: on, selected: on }}
                 accessibilityLabel={
                   on
                     ? `${p.name}, chosen. Available places are outlined on the figure.`
-                    : `Pin ${p.name}${where ? `. Due at ${where.label}` : ""}`
+                    : `${p.name}${where ? `. Due at ${where.label}` : ""}`
                 }
                 style={({ pressed }) => ({
                   flexDirection: "row",
                   alignItems: "center",
-                  gap: space.sm,
-                  minHeight: 42,
+                  gap: space.md,
+                  minHeight: 60,
                   paddingHorizontal: space.md,
-                  borderRadius: radii.md,
-                  borderWidth: 1,
-                  borderColor: on ? colors.signalDim : colors.hairline,
+                  paddingVertical: space.sm,
+                  borderRadius: radii.xl,
+                  borderWidth: on ? 1.5 : 1,
+                  borderColor: on ? colors.signalInk : colors.hairline,
                   backgroundColor: on ? colors.signalFaint : colors.panel,
-                  opacity: pressed ? 0.7 : 1,
+                  transform: [{ scale: pressed ? 0.985 : 1 }],
                 })}
               >
-                <Text
-                  numberOfLines={1}
+                <View
                   style={{
-                    fontFamily: font.semibold,
-                    fontSize: 14,
-                    color: on ? colors.signalInk : colors.ink,
+                    width: 38,
+                    height: 38,
+                    borderRadius: radii.lg,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: on ? colors.panel : colors.signalFaint,
                   }}
                 >
-                  {p.name}
-                </Text>
-                <View style={{ flex: 1 }} />
-                <Text style={type.metaSm} numberOfLines={1}>
-                  {on ? "Pick a spot" : (where?.label ?? "")}
-                </Text>
+                  <RouteMark route={p.routeKey} size={22} />
+                </View>
+                <View style={{ flex: 1, gap: 1 }}>
+                  <Text
+                    numberOfLines={1}
+                    style={{ fontFamily: font.semibold, fontSize: 16, color: colors.ink }}
+                  >
+                    {p.name}
+                  </Text>
+                  <Text style={type.meta} numberOfLines={1}>
+                    {on ? "Tap an outlined spot" : where ? `Next: ${where.label}` : "Due today"}
+                  </Text>
+                </View>
+                <View
+                  style={{
+                    width: 22,
+                    height: 22,
+                    borderRadius: 11,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    borderWidth: on ? 0 : 1.5,
+                    borderColor: colors.edge,
+                    backgroundColor: on ? colors.signalInk : "transparent",
+                  }}
+                >
+                  {on && <CheckMark size={13} color={colors.panel} />}
+                </View>
               </Pressable>
             );
           })}
         </View>
-      )}
-
-
-      {/* Hidden once the day is done, because it would open a picker with
-          nothing to log. The dose rows below this panel are the way to reach
-          a specific peptide. */}
-      {pending.length > 0 && (
-        <Pressable
-          onPress={onOpenList}
-          accessibilityRole="button"
-          style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", opacity: pressed ? 0.7 : 1 })}
-        >
-          <Text style={[type.meta, { color: colors.signalInk, fontFamily: font.semibold }]}>
-            Choose from a list
-          </Text>
-        </Pressable>
       )}
     </View>
   );
@@ -831,21 +875,27 @@ function recency(site: InjectionSite, used: number, days: number | undefined): s
   know the property, hence the cast -- it is dropped on native, where the
   built surface stands on its own.
 */
+/*
+  Without a blur behind it the fill has to carry legibility by itself, so
+  it is nearly opaque off the web; the edge is the brand ink at low alpha
+  rather than white, because a white edge on a pale ground is no edge, and
+  the shadow is tinted from ink and kept short.
+*/
 const GLASS: ViewStyle = {
-  backgroundColor: "rgba(255,255,255,0.62)",
+  backgroundColor: Platform.OS === "web" ? "rgba(255,255,255,0.82)" : "rgba(255,255,255,0.95)",
   borderWidth: 1,
-  borderColor: "rgba(255,255,255,0.8)",
+  borderColor: "rgba(37,116,113,0.18)",
   shadowColor: colors.ink,
-  shadowOpacity: 0.18,
-  shadowRadius: 20,
-  shadowOffset: { width: 0, height: 10 },
-  elevation: 8,
+  shadowOpacity: 0.12,
+  shadowRadius: 16,
+  shadowOffset: { width: 0, height: 6 },
+  elevation: 6,
   ...(Platform.OS === "web"
     ? ({ backdropFilter: "blur(14px) saturate(150%)" } as unknown as ViewStyle)
     : null),
 };
 
-const CARD_W = 206;
+const CARD_W = 220;
 
 /**
  * The confirm card, opened beside the site it is about.

@@ -177,9 +177,8 @@ export function CheckinHero({
             <View key={key} style={{ flex: 1, alignItems: "center", gap: 6 }}>
               <Text
                 style={{
-                  fontFamily: isToday ? font.bold : font.medium,
-                  fontSize: 11,
-                  letterSpacing: 0.5,
+                  fontFamily: isToday ? font.bold : font.regular,
+                  fontSize: 13,
                   color: isToday ? colors.ink : colors.ink3,
                 }}
               >
@@ -334,34 +333,35 @@ export function CheckinHero({
   );
 }
 
-/** The pill under the orb: a fact, not a score. */
+/*
+  The line under the orb: a fact, not a score.
+
+  It was a pill reading "1 CHECK-IN · 2 DAYS AGO": 12px capitals, tracked,
+  joined with a middle dot, in a tinted capsule. Every part of that is a
+  tell -- the capsule, the capitals, the dot-chain -- and the information
+  is a sentence anyway, so it is now written as one. The part you came to
+  read, how long ago, carries the weight.
+*/
 export function CheckinCount({ total, lastAt }: { total: number; lastAt: string | null }) {
   if (total === 0) return null;
 
   const days = lastAt === null ? null : daysAgo(lastAt);
+  const when =
+    days === null ? null : days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
+  const lead = total === 1 ? "Checked in once" : `Checked in ${total} times`;
+  const joiner = total === 1 ? ", " : ", most recently ";
 
   return (
-    <View
-      style={{
-        alignSelf: "center",
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 6,
-        paddingHorizontal: space.lg,
-        paddingVertical: space.sm,
-        borderRadius: 999,
-        backgroundColor: colors.signalFaint,
-        borderWidth: 1,
-        borderColor: colors.signalDim,
-      }}
+    <Text
+      style={{ alignSelf: "center", textAlign: "center", fontFamily: font.regular, fontSize: 15, color: colors.ink3 }}
     >
-      <Text style={{ fontFamily: font.bold, fontSize: 12, color: colors.ink, letterSpacing: 0.4 }}>
-        {total}
-      </Text>
-      <Text style={{ fontFamily: font.medium, fontSize: 12, color: colors.ink2, letterSpacing: 0.4 }}>
-        {total === 1 ? "CHECK-IN" : "CHECK-INS"}
-        {days !== null && (days === 0 ? " · TODAY" : days === 1 ? " · 1 DAY AGO" : ` · ${days} DAYS AGO`)}
-      </Text>
-    </View>
+      {lead}
+      {when !== null && (
+        <>
+          {joiner}
+          <Text style={{ fontFamily: font.medium, color: colors.ink }}>{when}</Text>
+        </>
+      )}
+    </Text>
   );
 }

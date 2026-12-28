@@ -240,7 +240,7 @@ export const font = {
 } as const;
 
 /*
-TYPE RAMP — 11 / 13 / 15 / 17 / 20 / 24 / 32 / 38 / 52.
+TYPE RAMP — 13 / 14 / 16 / 17 / 20 / 24 / 32 / 38 / 52.
 
 Nine steps with real jumps between them, because this is an Operate surface:
 scanability and a stable role scale beat expressive range. Every role below
@@ -282,34 +282,38 @@ export const type = {
   statSm: { fontFamily: font.numeralMedium, fontSize: 20, color: colors.ink, letterSpacing: 0.3, ...TABULAR },
 
   /** A dose's unit: always present, always subordinate to the number. */
-  unit: { fontFamily: font.medium, fontSize: 13, color: colors.ink3, letterSpacing: 0.2 },
+  unit: { fontFamily: font.medium, fontSize: 14, color: colors.ink3 },
 
   // Voice
-  title: { fontFamily: font.bold, fontSize: 24, color: colors.ink, letterSpacing: 0.2 },
-  heading: { fontFamily: font.semibold, fontSize: 17, color: colors.ink, letterSpacing: 0.2 },
-  headingSm: { fontFamily: font.semibold, fontSize: 15, color: colors.ink, letterSpacing: 0.2 },
+  title: { fontFamily: font.bold, fontSize: 24, color: colors.ink, letterSpacing: -0.2 },
+  heading: { fontFamily: font.semibold, fontSize: 17, color: colors.ink },
+  headingSm: { fontFamily: font.semibold, fontSize: 16, color: colors.ink },
 
   // Reading
-  body: { fontFamily: font.regular, fontSize: 15, color: colors.ink2, lineHeight: 22 },
-  bodySm: { fontFamily: font.regular, fontSize: 13, color: colors.ink2, lineHeight: 19 },
+  body: { fontFamily: font.regular, fontSize: 16, color: colors.ink2, lineHeight: 23 },
+  bodySm: { fontFamily: font.regular, fontSize: 14, color: colors.ink2, lineHeight: 20 },
 
-  // Supporting
-  label: {
-    fontFamily: font.semibold,
-    fontSize: 11,
-    color: colors.ink3,
-    textTransform: "uppercase" as const,
-    letterSpacing: 1.4,
-  },
-  meta: { fontFamily: font.medium, fontSize: 13, color: colors.ink3, letterSpacing: 0.2 },
-  metaSm: { fontFamily: font.medium, fontSize: 11, color: colors.ink3, letterSpacing: 0.2 },
+  /*
+    Supporting text, and the floor of the ramp.
+
+    These were 11px, Medium, tracked out and set in capitals: the small grey
+    tracked label is the most recognisable mark of a generated interface, and
+    at 11px Barlow it was also hard to read. Apple's 11pt and Material's 11sp
+    are floors for tab glyph captions, not for sentences. Nothing in this app
+    now sets text below 13px, nothing is tracked, and section labels are
+    sentence case. Hierarchy comes from size and weight first and the one
+    secondary ink second.
+  */
+  label: { fontFamily: font.medium, fontSize: 13, lineHeight: 18, color: colors.ink3 },
+  meta: { fontFamily: font.regular, fontSize: 14, lineHeight: 19, color: colors.ink3 },
+  metaSm: { fontFamily: font.regular, fontSize: 13, lineHeight: 18, color: colors.ink3 },
 
   // Controls
-  button: { fontFamily: font.bold, fontSize: 15, letterSpacing: 0.3, color: colors.ink },
-  buttonSm: { fontFamily: font.bold, fontSize: 13, letterSpacing: 0.3, color: colors.ink },
+  button: { fontFamily: font.bold, fontSize: 16, color: colors.ink },
+  buttonSm: { fontFamily: font.bold, fontSize: 14, color: colors.ink },
 
   // One error voice, so a failure reads the same everywhere it can happen.
-  error: { fontFamily: font.medium, fontSize: 13, color: colors.red, lineHeight: 19 },
+  error: { fontFamily: font.medium, fontSize: 14, color: colors.red, lineHeight: 20 },
 } as const;
 
 /*

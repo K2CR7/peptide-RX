@@ -29,6 +29,7 @@ import { useCreateGrant, useGrants } from "../lib/sharing";
 import { useAuthStore } from "../store/authStore";
 import { expiresIn, partyName } from "../components/careBits";
 import { CareSettingsSheet } from "../components/CareSettingsSheet";
+import { GetHelpButton, GetHelpSheet } from "../components/GetHelp";
 import { GearIcon } from "../components/icons";
 import { Thread } from "../components/Thread";
 import { ThreadSheet } from "../components/ThreadSheet";
@@ -47,6 +48,8 @@ export function CareScreen() {
   const [settings, setSettings] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [past, setPast] = useState<{ id: string; title: string } | null>(null);
+  const [help, setHelp] = useState(false);
+  const [focusComposer, setFocusComposer] = useState(0);
   /* The keyboard has to lift the composer by exactly what is above it, and
      what is above it includes a safe-area inset this screen cannot know
      until it has been laid out once. */
@@ -124,6 +127,13 @@ export function CareScreen() {
           </View>
         </TourTarget>
 
+        {/* First thing under the name, before the conversation, so it is
+            found without scrolling on the one tab built for reaching
+            someone. */}
+        <View style={{ paddingHorizontal: space.lg, paddingTop: space.md }}>
+          <GetHelpButton onPress={() => setHelp(true)} />
+        </View>
+
         {/*
           Only when there is a choice to make. Most people have one
           provider, and a row of one button is a control that cannot do
@@ -177,6 +187,13 @@ export function CareScreen() {
           meId={me?.id ?? ""}
           bottomInset={space.sm}
           keyboardOffset={headerH}
+          focusSignal={focusComposer}
+        />
+
+        <GetHelpSheet
+          visible={help}
+          onClose={() => setHelp(false)}
+          onMessageClinician={() => setFocusComposer((n) => n + 1)}
         />
 
         <CareSettingsSheet
@@ -222,6 +239,8 @@ export function CareScreen() {
             you can end it at any time.
           </Text>
         </View>
+
+        <GetHelpButton onPress={() => setHelp(true)} />
 
         {waiting.length > 0 ? (
           <>
@@ -297,6 +316,9 @@ export function CareScreen() {
 
         <ErrorText>{error}</ErrorText>
       </ScrollView>
+
+      {/* Nobody to write to yet, so the sheet offers the calls only. */}
+      <GetHelpSheet visible={help} onClose={() => setHelp(false)} />
     </View>
   );
 }
