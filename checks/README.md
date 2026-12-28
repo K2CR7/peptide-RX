@@ -61,6 +61,7 @@ done
 | `thread.check.ts` | no | Message grouping and day separators. |
 | `guard.check.ts` | no | The assistant's output guard: a recorded dose passes, an invented one does not. |
 | `e2e.mjs` | **yes** | Sign-up through to a logged dose. |
+| `access.check.mjs` | **yes** | Who may read a medical record. Single-use codes, expiry, scope narrowing, strangers. |
 | `fuel.check.mjs` | **yes** | Food log CRUD and its day windows. |
 | `archive.check.mjs` | **yes** | Removing a stack item and putting it back. |
 | `adult.check.mjs` | **yes** | The 18-or-over confirmation, and every field the API no longer accepts. |

@@ -23,7 +23,9 @@ const PURE = [
   "food.check.ts", "sites.check.ts", "figure.check.ts", "thread.check.ts",
   "guard.check.ts",
 ];
-const HTTP = ["e2e.mjs", "fuel.check.mjs", "archive.check.mjs", "adult.check.mjs"];
+const HTTP = [
+  "e2e.mjs", "access.check.mjs", "fuel.check.mjs", "archive.check.mjs", "adult.check.mjs",
+];
 const ZONES = [
   "America/New_York", "Europe/London", "Australia/Sydney",
   "Asia/Kolkata", "UTC", "Pacific/Auckland",
