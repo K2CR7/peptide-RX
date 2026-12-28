@@ -7,7 +7,7 @@ import { GearIcon, SparkIcon } from "../components/icons";
 import { AssistantSheet } from "../components/AssistantSheet";
 import { SettingsSheet } from "../components/SettingsSheet";
 import { StreakHeader } from "../components/StreakCard";
-import { InjectionSitePicker } from "../components/InjectionSitePicker";
+
 import { doseSlotsForDay } from "../lib/doses";
 import {
   type InjectionSite,
@@ -42,7 +42,7 @@ export function HomeScreen() {
   const { data: allLogs } = useInjectionLogs();
   const logInjection = useLogInjection();
   const [logError, setLogError] = useState<string | null>(null);
-  const [injectFor, setInjectFor] = useState<{ id: string; route: string | null } | null>(null);
+
   const [askOpen, setAskOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -379,17 +379,6 @@ export function HomeScreen() {
               due={slots.length}
               pending={pending}
               onLog={logDose}
-              /* The accessibility path out of the diagram, and the way to
-                 override the recommendation. It opens on the first
-                 outstanding dose; the rows below are how you reach a
-                 specific one. */
-              onOpenList={() =>
-                pending.length > 0 &&
-                setInjectFor({
-                  id: pending[0].stackItemId,
-                  route: items?.find((i) => i.id === pending[0].stackItemId)?.route ?? null,
-                })
-              }
             />
           </TourTarget>
         ) : (
@@ -431,9 +420,8 @@ export function HomeScreen() {
           for the thing the figure already does, and the only reason it was
           safe to drop is that nothing is off-chart any more: oral pins to
           the mouth and nasal to the nose, so every dose due today has a
-          place on the drawing to be tapped. `Choose from a list` is still
-          there as the screen-reader path and the way to override the
-          recommendation.
+          place on the drawing to be tapped. Every site on the figure is a
+          labelled button, which is the screen-reader path.
         */}
       </ScrollView>
 
@@ -445,22 +433,6 @@ export function HomeScreen() {
         suggestions={assistantSuggestions}
       />
 
-      {injectFor && (
-        <InjectionSitePicker
-          visible
-          route={injectFor.route}
-          history={rotationHistory(allLogs ?? [], getRouteKey(injectFor.route))}
-          onClose={() => setInjectFor(null)}
-          onConfirm={(site) => {
-            // An oral or nasal route returns its FIXED site id rather than
-            // null now, so the dose lands on the body diagram at the mouth
-            // or the nose instead of being recorded nowhere. null is still
-            // possible for a route with no site at all.
-            logDose(injectFor.id, site);
-            setInjectFor(null);
-          }}
-        />
-      )}
     </View>
   );
 }
