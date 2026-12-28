@@ -1,3 +1,4 @@
+import type { FoodEntry, Portion } from "./food";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { type AuthUser, useAuthStore } from "../store/authStore";
@@ -115,10 +116,60 @@ export function useCheckinUploadUrl() {
   });
 }
 
-export function useNutritionPlans() {
+/*
+  THE FOOD LOG.
+
+  Fetched whole rather than a day at a time, and that is a deliberate
+  trade. The screen needs three things off the same data -- the day being
+  looked at, a seven day average, and the list of titles this person has
+  logged before -- and a per-day query would need three requests to answer
+  them, two of which would be ranges nobody is looking at.
+
+  A food log is a few hundred short rows for the life of an account. If it
+  ever stops being, the server already takes from and to.
+*/
+export function useFoodLog() {
   return useQuery({
-    queryKey: ["nutritionPlans"],
-    queryFn: () => api.get("/nutrition/plans"),
+    queryKey: ["foodLog"],
+    queryFn: () => api.get<FoodEntry[]>("/nutrition/logs"),
+  });
+}
+
+/** Everything an entry can carry. Only the title is required. */
+export type FoodDraft = {
+  meal: string;
+  notes?: string | null;
+  loggedAt?: string;
+  kcal?: number | null;
+  proteinG?: number | null;
+  carbsG?: number | null;
+  fatG?: number | null;
+  portion?: Portion | null;
+  symptom?: number | null;
+};
+
+export function useLogFood() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: FoodDraft) => api.post<FoodEntry>("/nutrition/logs", data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["foodLog"] }),
+  });
+}
+
+export function useUpdateFood() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...data }: { id: string } & Partial<FoodDraft>) =>
+      api.patch<FoodEntry>("/nutrition/logs/" + id, data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["foodLog"] }),
+  });
+}
+
+export function useDeleteFood() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.delete("/nutrition/logs/" + id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["foodLog"] }),
   });
 }
 
@@ -136,40 +187,6 @@ export function useUpdateProfile() {
   return useMutation({
     mutationFn: (data: ProfileUpdate) => api.patch<AuthUser>("/auth/me", data),
     onSuccess: (user) => setUser(user),
-  });
-}
-
-export type MacroConstraint = "max" | "min";
-
-export interface MealIngredient {
-  item: string;
-  amount: string;
-}
-
-export interface BuiltMeal {
-  title: string;
-  ingredients: MealIngredient[];
-  estimatedMacros: { calories: number; protein: number; carbs: number; fat: number };
-  notes: string;
-}
-
-export interface BuildMealInput {
-  calories: number;
-  proteinG: number;
-  carbsG: number;
-  fatG: number;
-  caloriesConstraint: MacroConstraint;
-  proteinConstraint: MacroConstraint;
-  carbsConstraint: MacroConstraint;
-  fatConstraint: MacroConstraint;
-  priorityNutrients: string[];
-  previousMeal?: { title: string; ingredients: MealIngredient[] };
-  feedback?: string;
-}
-
-export function useBuildMeal() {
-  return useMutation({
-    mutationFn: (data: BuildMealInput) => api.post<BuiltMeal>("/meal-builder/generate", data),
   });
 }
 

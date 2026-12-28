@@ -116,7 +116,6 @@ model User {
   refreshTokens  RefreshToken[]
   stackItems     StackItem[]
   checkins       Checkin[]
-  nutritionPlans NutritionPlan[]
   nutritionLogs  NutritionLog[]
 }
 
@@ -233,27 +232,54 @@ model CheckinPhoto {
   @@index([checkinId])
 }
 
-model NutritionPlan {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  goal      String
-  title     String
-  content   Json
-  createdAt DateTime @default(now())
-
-  @@index([userId])
-}
-
+/**
+ * WHAT WAS EATEN, IN THE USER'S OWN WORDS.
+ *
+ * There is no licensed food database behind this app and there is not going
+ * to be one, so this is a free-text log rather than a search result: the
+ * title is whatever the person typed, and every number on it is optional and
+ * hand-entered. That is a real category rather than a compromise -- a
+ * photo-and-text diary with optional macros is what several shipping food
+ * apps are -- and it is the only honest shape for a log with no database.
+ *
+ * NULL IS NOT ZERO, anywhere in this table. A meal logged with no calories
+ * is a meal whose calories are unknown, and a day's total must be built from
+ * the entries that HAVE numbers while saying how many did not. Defaulting
+ * these to 0 would quietly turn "I did not measure this" into "this had no
+ * energy in it", which is the single most misleading thing a food log can
+ * do.
+ *
+ * PORTION AND SYMPTOM are here because of who uses this app. On a GLP-1 the
+ * failure mode is appetite suppression, so what was served and what was
+ * actually finished are different facts, and published clinical guidance
+ * tells patients to track which foods worsen symptoms -- something a generic
+ * calorie counter has nowhere to put. Both are self-reported scales the user
+ * sets, never an interpretation this app makes of them.
+ */
 model NutritionLog {
   id       String   @id @default(cuid())
   userId   String
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The title, as typed. Not an id into any database.
   meal     String
   notes    String?
   loggedAt DateTime @default(now())
 
-  @@index([userId])
+  /// All optional, all hand-entered. Absent means unknown, never zero.
+  kcal     Int?
+  proteinG Int?
+  carbsG   Int?
+  fatG     Int?
+
+  /// How much was actually eaten: FINISHED | PARTIAL | BARELY.
+  portion  String?
+
+  /// Self-reported stomach trouble alongside this meal, 0 to 3. The user's
+  /// own scale, recorded and never interpreted: this app does not decide
+  /// what a 3 means or what to do about it.
+  symptom  Int?
+
+  @@index([userId, loggedAt])
 }
 
 /**
