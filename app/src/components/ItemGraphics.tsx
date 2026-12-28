@@ -12,64 +12,16 @@ filled is logged, outlined is due and not logged, hatched is off-cycle,
 nothing drawn means nothing was owed. Learning the encoding once should be
 enough for the whole app.
 */
-import type { CellState } from "../lib/lanes";
 import type { CycleState } from "../lib/cycle";
-import { Text, View } from "react-native";
-import Svg, { Defs, Line, Path, Pattern, Rect } from "react-native-svg";
-import { colors, radii, space, type } from "../theme";
+import { View } from "react-native";
+import Svg, { Defs, Line, Pattern, Rect } from "react-native-svg";
+import { colors, radii } from "../theme";
 
-/* ------------------------------------------------------------------ lane */
+/* ----------------------------------------------------------------- cycle */
 
 const CELL = 8;
 const GAP = 2;
 const STEP = CELL + GAP;
-
-/**
- * One item's recent history, at a glance.
- *
- * Same merge-into-one-path trick as the matrix: a fortnight of <Rect> nodes
- * is 14 views per row, and this renders once per stack item.
- */
-export function ItemLane({ cells, days }: { cells: CellState[]; days: number }) {
-  const w = cells.length * STEP - GAP;
-
-  let filled = "";
-  let outlined = "";
-  let hatched = "";
-  cells.forEach((state, i) => {
-    const x = i * STEP;
-    if (state === "logged") filled += `M${x} 0h${CELL}v${CELL}h${-CELL}Z`;
-    else if (state === "missed" || state === "pending")
-      outlined += `M${x + 0.5} 0.5h${CELL - 1}v${CELL - 1}h${-(CELL - 1)}Z`;
-    else if (state === "off") hatched += `M${x} 0h${CELL}v${CELL}h${-CELL}Z`;
-  });
-
-  const logged = cells.filter((c) => c === "logged").length;
-  const due = cells.filter((c) => c !== "none" && c !== "off").length;
-
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-      <Svg
-        width={w}
-        height={CELL}
-        accessibilityLabel={`${logged} of ${due} doses logged in the last ${days} days`}
-      >
-        <Defs>
-          <Pattern id="laneoff" patternUnits="userSpaceOnUse" width={4} height={4}>
-            <Line x1={0} y1={4} x2={4} y2={0} stroke={colors.hairline2} strokeWidth={1} />
-          </Pattern>
-        </Defs>
-        <Path d={hatched} fill="url(#laneoff)" />
-        <Path d={outlined} fill="none" stroke={colors.edge} strokeWidth={1} />
-        <Path d={filled} fill={colors.signalInk} />
-      </Svg>
-      <Text style={type.metaSm}>
-        {due === 0 ? `${days}d` : `${logged}/${due} · ${days}d`}
-      </Text>
-    </View>
-  );
-}
-
 /* ----------------------------------------------------------------- cycle */
 
 const BAR_H = 6;
@@ -84,7 +36,7 @@ const BAR_H = 6;
  * already going, left to right, and it can carry the on and off phases at
  * their true relative widths so a 8-on/4-off cycle looks like 8 and 4.
  *
- * The off phase is hatched, matching the matrix, because a pale solid fill
+ * The off phase is hatched because a pale solid fill
  * reads as a weaker version of the on phase. Off is not less on. It is a
  * different thing, and for most compounds it is the part doing the work.
  */

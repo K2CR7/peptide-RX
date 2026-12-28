@@ -88,6 +88,15 @@ function dosesPerDayFromFrequency(frequency: string): number {
   itself rather than for the cycle, and this is a width already known to
   sit well in this layout.
 */
+/*
+  The width the cycle bar is drawn at, in days.
+
+  Named for the lane grid it was shared with, which was a fortnight of cells
+  per item and has been replaced by the month calendar. The bar is still
+  measured in those units because laneWidth() converts days to a pixel width
+  and the bar should stay the width the grid was, so the two agree on a
+  screen where both used to appear.
+*/
 const LANE_DAYS = 14;
 
 const DAY_LABELS = ["M", "T", "W", "T", "F", "S", "S"];
