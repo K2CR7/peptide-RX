@@ -12,7 +12,6 @@ import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CADENCE_OPTIONS, DEFAULT_CADENCE, type CheckinCadence } from "../data/checkinCadence";
-import { GOAL_OPTIONS } from "../data/goals";
 import { MEDICATION_OPTIONS } from "../data/medications";
 import { INTERACTION_DISCLAIMER } from "../data/peptideInteractions";
 import { type BirthDateParts, parseBirthDate } from "../lib/birthDate";
@@ -29,7 +28,41 @@ import { HIT, colors, font, radii, space, type } from "../theme";
   working" are one thought, and asking the second anywhere else makes it read
   as a notification setting — which is the one thing it isn't.
 */
-const STEPS = ["birth", "goals", "cadence", "history", "medications"] as const;
+/*
+  TWO STEPS LESS, BECAUSE NOTHING READ THEIR ANSWERS.
+
+  GOALS asked for up to ten selections from a list. Nothing in the app ever
+  read user.goals: not the Learn screen, not the stack, not the reference
+  library, which is tagged with the same vocabulary but filtered by nothing.
+  It used to reach the Fuel screen, through a nutrientKey that chose which
+  nutrients to tell you to prioritise and a derived cut/maintain/bulk axis
+  that fed a calorie calculator. Both of those were the app giving dietary
+  advice and both are gone, which left the question answering nothing.
+
+  EXPERIENCE asked whether you had run peptides before, and its hint said
+  "Sets how much the app explains." It does not. Nothing reads
+  usedPeptidesBefore, so the app explains exactly as much either way, and
+  that hint was a promise made to a new user in their first minute and
+  broken in their second. The free-text follow-up, "what worked, what
+  didn't, anything you'd avoid", was the most sensitive string the product
+  collected and was read by nothing at all.
+
+  GDPR Article 5(1)(c) wants personal data "limited to what is necessary in
+  relation to the purposes for which they are processed", and Article 25(2)
+  applies that to the amount collected. A field with no consumer has no
+  purpose to be necessary for. Apple's 5.1.1(i) separately requires a
+  privacy policy to state "all uses of that data" -- there were none to
+  state.
+
+  The columns stay on the User table, and the one real row that holds an
+  answer keeps it. Dropping somebody's own data to tidy a schema is not a
+  trade worth making; not asking anybody else for it is free.
+
+  What is left is the two that are actually wired to something:
+  medications drives the interaction cautions on the stack screen, and
+  cadence drives the check-in prompt.
+*/
+const STEPS = ["birth", "cadence", "medications"] as const;
 type Step = (typeof STEPS)[number];
 
 export function OnboardingScreen({ onDone }: { onDone: () => void }) {
@@ -38,10 +71,7 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
 
   const [stepIndex, setStepIndex] = useState(0);
   const [dob, setDob] = useState<BirthDateParts>({ month: "", day: "", year: "" });
-  const [goals, setGoals] = useState<string[]>([]);
   const [cadence, setCadence] = useState<CheckinCadence>(DEFAULT_CADENCE);
-  const [usedBefore, setUsedBefore] = useState<boolean | null>(null);
-  const [priorNote, setPriorNote] = useState("");
   const [medications, setMedications] = useState<string[]>([]);
   const [customMed, setCustomMed] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -60,10 +90,7 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
     try {
       await updateProfile.mutateAsync({
         ...(parsedDob.date ? { dateOfBirth: parsedDob.date.toISOString() } : {}),
-        goals,
         medications: meds,
-        ...(usedBefore !== null ? { usedPeptidesBefore: usedBefore } : {}),
-        ...(priorNote.trim() ? { priorExperienceNote: priorNote.trim() } : {}),
         checkinCadence: cadence,
         onboarded: true,
       });
@@ -121,27 +148,6 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
             </StepBody>
           )}
 
-          {step === "goals" && (
-            <StepBody
-              label="Goals"
-              question="What are you working toward?"
-              hint="Pick as many as apply."
-            >
-              <View style={{ gap: space.sm }}>
-                {GOAL_OPTIONS.map((g, i) => (
-                  <Rise key={g.id} delay={60 + i * 28}>
-                    <SelectRow
-                      label={g.id}
-                      sub={g.blurb}
-                      selected={goals.includes(g.id)}
-                      onPress={() => toggle(goals, g.id, setGoals)}
-                    />
-                  </Rise>
-                ))}
-              </View>
-            </StepBody>
-          )}
-
           {step === "cadence" && (
             <StepBody
               label="Check-ins"
@@ -160,53 +166,6 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
                   </Rise>
                 ))}
               </View>
-            </StepBody>
-          )}
-
-          {step === "history" && (
-            <StepBody
-              label="Experience"
-              question="Have you used peptides or GLP-1s before?"
-              hint="Sets how much the app explains."
-            >
-              <View style={{ gap: space.sm }}>
-                <SelectRow
-                  label="Yes, I've run something before"
-                  selected={usedBefore === true}
-                  onPress={() => setUsedBefore(true)}
-                />
-                <SelectRow
-                  label="No, this is my first time"
-                  selected={usedBefore === false}
-                  onPress={() => setUsedBefore(false)}
-                />
-              </View>
-
-              {usedBefore === true && (
-                <Rise delay={80} style={{ marginTop: space.xl, gap: space.sm }}>
-                  <Text style={type.label}>How did it go?</Text>
-                  <TextInput
-                    value={priorNote}
-                    onChangeText={setPriorNote}
-                    placeholder="What worked, what didn't, anything you'd avoid"
-                    placeholderTextColor={colors.ink3}
-                    multiline
-                    style={{
-                      backgroundColor: colors.panel,
-                      borderWidth: 1,
-                      borderColor: colors.edge,
-                      borderRadius: radii.md,
-                      padding: space.lg,
-                      minHeight: 100,
-                      textAlignVertical: "top",
-                      fontFamily: font.regular,
-                      fontSize: 15,
-                      lineHeight: 22,
-                      color: colors.ink,
-                    }}
-                  />
-                </Rise>
-              )}
             </StepBody>
           )}
 

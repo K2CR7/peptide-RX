@@ -91,10 +91,18 @@ const updateProfileSchema = z.object({
   // and the server stamps the time, so a client clock can't set it.
   onboarded: z.boolean().optional(),
   tourCompleted: z.boolean().optional(),
-  goals: z.array(z.string()).optional(),
+  /*
+    goals, usedPeptidesBefore and priorExperienceNote are no longer
+    accepted. Nothing in the app ever read them, so there was no purpose
+    for the collection to be necessary to, and the onboarding steps that
+    asked are gone.
+
+    THE COLUMNS STAY, and so does the one row that holds an answer:
+    dropping somebody's own data to tidy a schema is not a trade worth
+    making. They are still returned by /auth/me, so nothing that has data
+    loses sight of it; the app simply stops asking anybody new.
+  */
   medications: z.array(z.string()).optional(),
-  usedPeptidesBefore: z.boolean().optional(),
-  priorExperienceNote: z.string().optional(),
 });
 
 authRouter.patch("/me", requireAuth, async (req, res) => {
