@@ -66,12 +66,12 @@ const STOPS: TourStop[] = [
       "Weight, energy and mood, with photos if you want them. The chart builds the trend.",
   },
   {
-    id: "fuel-builder",
+    id: "fuel-log",
     tab: "Fuel",
     title: "Fuel",
     body:
-      "Calorie and macro targets from your profile, the nutrients your goals lean on, and a " +
-      "meal builder that works to them.",
+      "What you ate, and when. Numbers are optional. Each entry says how long after which " +
+      "dose it went in.",
   },
   {
     id: "care-invite",

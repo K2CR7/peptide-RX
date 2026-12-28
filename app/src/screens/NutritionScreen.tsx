@@ -300,7 +300,7 @@ export function NutritionScreen() {
           </View>
         )}
 
-        <TourTarget id="fuel-builder">
+        <TourTarget id="fuel-log">
           <Pressable
             onPress={() => add(null)}
             accessibilityRole="button"
