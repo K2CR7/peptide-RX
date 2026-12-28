@@ -38,6 +38,7 @@ import { PatientsScreen } from "../screens/PatientsScreen";
 import { StackScreen } from "../screens/StackScreen";
 import { CareIcon, ChatIcon, FuelIcon, PeopleIcon, RingIcon, TrendIcon, VialIcon } from "../components/icons";
 import { useAuthStore } from "../store/authStore";
+import { useUnread } from "../lib/sharing";
 import { Animated, DUR, EASE, dur, useReduceMotion } from "../components/motion";
 import { colors, font, radii } from "../theme";
 
@@ -56,14 +57,68 @@ const ICONS: Record<string, (props: { color: string }) => ReactElement> = {
   Messages: ({ color }) => <ChatIcon size={21} color={color} />,
 };
 
+/**
+ * How many messages are waiting, on the tab that holds them.
+ *
+ * A NUMBER RATHER THAN A DOT. A dot says "something", which on a tab the
+ * user has to open to resolve is a notification asking to be dismissed; a
+ * count says whether it is one reply or nine, which is the difference
+ * between "later" and "now". It also keeps this app's rule that state is
+ * never carried by colour alone -- the badge still reads as a badge in
+ * greyscale, because the digit is the message.
+ *
+ * Sits over the icon rather than beside the label, because the label is
+ * already at the type scale's floor and a count after it would push the
+ * word off the end of a fifth of the screen.
+ */
+function Badge({ n }: { n: number }) {
+  if (n <= 0) return null;
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        top: RULE_H + 2,
+        left: "50%",
+        marginLeft: 5,
+        minWidth: 17,
+        height: 17,
+        paddingHorizontal: 4,
+        borderRadius: 9,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: colors.signalInk,
+        borderWidth: 1.5,
+        borderColor: colors.panel,
+      }}
+    >
+      <Text style={{ fontFamily: font.bold, fontSize: 10, lineHeight: 13, color: colors.onSignal }}>
+        {n > 9 ? "9+" : n}
+      </Text>
+    </View>
+  );
+}
+
 /** Constant. Animating width as well as position is two readings, not one. */
 const RULE_W = 18;
+
+/** The tab each role reads messages on. Nothing else is ever badged. */
+const BADGED = new Set(["Care", "Messages"]);
 const RULE_H = 2;
 const RULE_TOP = 6;
 
 function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const reduced = useReduceMotion();
+
+  /*
+    The bar is the one place both roles' message tab is drawn, so it is
+    where the count belongs. Which tab carries it differs -- a patient's
+    conversation lives under Care and a provider's under Messages -- and
+    BADGED below is that mapping rather than a second role fork.
+  */
+  const clinician = state.routes.some((r) => r.name === "Patients");
+  const unread = useUnread(clinician);
 
   /*
     Measured centres, kept in a ref rather than in state.
@@ -153,7 +208,15 @@ function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
             key={route.key}
             accessibilityRole="button"
             accessibilityState={{ selected: focused }}
-            accessibilityLabel={options.tabBarAccessibilityLabel ?? route.name}
+            /* The badge is drawn over the icon and has no text of its own
+               that a screen reader would reach in order, so the count goes
+               on the tab itself. */
+            accessibilityLabel={
+              (options.tabBarAccessibilityLabel ?? route.name) +
+              (BADGED.has(route.name) && unread > 0
+                ? `, ${unread} unread ${unread === 1 ? "message" : "messages"}`
+                : "")
+            }
             testID={options.tabBarButtonTestID}
             onLayout={(e) => {
               const { x, width } = e.nativeEvent.layout;
@@ -193,6 +256,7 @@ function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
             {/* Holds the rule's space so the icons don't sit a frame higher. */}
             <View style={{ height: RULE_H, marginBottom: 5 }} />
             {ICONS[route.name]({ color })}
+            {BADGED.has(route.name) && <Badge n={unread} />}
             <Text
               numberOfLines={1}
               style={{

@@ -421,3 +421,45 @@ export function ChatIcon({ size = 22, color }: IconProps) {
     </Svg>
   );
 }
+
+/**
+ * Send, as an arrow rather than the word.
+ *
+ * The composer button was a 16px-padded pill reading "Send", which is three
+ * times the width of the thing it does and sits next to a field whose
+ * placeholder already says what the field is for. Drawn pointing up rather
+ * than right: the message travels up into the thread above it, and every
+ * current messaging product uses the vertical arrow for exactly that
+ * reason.
+ */
+export function SendArrow({ size = 18, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Line x1={12} y1={19.5} x2={12} y2={5} stroke={color} strokeWidth={2.25} strokeLinecap="round" />
+      <Polyline
+        points="5.5,11.5 12,5 18.5,11.5"
+        stroke={color}
+        strokeWidth={2.25}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+    </Svg>
+  );
+}
+
+/** Jump to the newest message. ChevronRight turned down, same weight. */
+export function ChevronDown({ size = 16, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Polyline
+        points="5,9 12,16.5 19,9"
+        stroke={color}
+        strokeWidth={2.25}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+    </Svg>
+  );
+}

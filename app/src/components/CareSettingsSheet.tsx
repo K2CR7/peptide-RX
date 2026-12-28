@@ -29,7 +29,7 @@ import {
 import { PhoneModalFrame } from "./PhoneModalFrame";
 import { CheckMark } from "./icons";
 import { Button, ErrorText, SectionLabel } from "./primitives";
-import { partyName } from "./careBits";
+import { expiresIn, partyName } from "./careBits";
 import { HIT, colors, font, radii, space, type } from "../theme";
 
 /*
@@ -167,6 +167,25 @@ export function CareSettingsSheet({
             {live.map((g) => (
               <View key={g.id} style={{ gap: space.sm }}>
                 <SectionLabel>{partyName(g, "clinician")} can see</SectionLabel>
+
+                {/*
+                  WHO THIS ACTUALLY IS, which this app does not know.
+
+                  Every telehealth product that shows a credential behind a
+                  name has a credentialing process behind the credential --
+                  an NPI lookup, a state licence check, monitoring. This has
+                  none of those, so a tick beside a doctor's name would be a
+                  claim made out of nothing, and the one place it would be
+                  believed is the screen where somebody decides to hand over
+                  their medical record.
+
+                  So it says what is true. The name came from the person who
+                  typed it, the code is what let them in, and the patient is
+                  the only verification in the system.
+                */}
+                <Text style={type.metaSm}>
+                  Name entered by them. Not verified by peptide-RX.
+                </Text>
                 <Group>
                   {SCOPES.map((s, i) => (
                     <ScopeRow
@@ -214,6 +233,25 @@ export function CareSettingsSheet({
                     {confirmRevoke === g.id ? "Confirm, end access" : "End access"}
                   </Text>
                 </Pressable>
+
+                {/*
+                  WHAT ENDING ACCESS DOES AND DOES NOT DO, said before it is
+                  done rather than after.
+
+                  Revocation only ever works forwards. Access stops, the
+                  conversation freezes and stays readable to both sides, and
+                  nothing is deleted -- which means anything this person has
+                  already looked at, they have already looked at. A product
+                  that let somebody press "End access" believing it unsaw
+                  their record would be lying about the only control on this
+                  screen that matters.
+                */}
+                {confirmRevoke === g.id && (
+                  <Text style={type.metaSm}>
+                    They stop seeing new entries. Messages are kept, read only. They may have
+                    already seen what was shared.
+                  </Text>
+                )}
               </View>
             ))}
 
@@ -251,6 +289,53 @@ export function CareSettingsSheet({
                     >
                       {g.code}
                     </Text>
+
+                    {/*
+                      WHEN IT STOPS WORKING, and a way out of it.
+
+                      Both of these were missing and they are the same
+                      omission twice. A code that quietly dies in 72 hours
+                      is a code somebody reads out and is told is invalid,
+                      with no way to tell whether the fault was the code,
+                      their typing or the account -- the server answers
+                      every failure identically on purpose, so this is the
+                      only screen where it can be said honestly.
+
+                      And an invite handed to the wrong person could not be
+                      taken back. The grant has always supported it; there
+                      was simply no control for it. Two taps, because the
+                      first one cannot be undone from here.
+                    */}
+                    <Text style={type.metaSm}>{expiresIn(g.expiresAt)}</Text>
+
+                    <Pressable
+                      onPress={() =>
+                        confirmRevoke === g.id
+                          ? (revoke.mutate(g.id), setConfirmRevoke(null))
+                          : setConfirmRevoke(g.id)
+                      }
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        confirmRevoke === g.id
+                          ? "Confirm, cancel this invite"
+                          : "Cancel the invite for " + partyName(g, "clinician")
+                      }
+                      style={({ pressed }) => ({
+                        minHeight: 40,
+                        justifyContent: "center",
+                        opacity: pressed ? 0.7 : 1,
+                      })}
+                    >
+                      <Text
+                        style={{
+                          fontFamily: font.medium,
+                          fontSize: 14,
+                          color: confirmRevoke === g.id ? colors.amber : colors.ink3,
+                        }}
+                      >
+                        {confirmRevoke === g.id ? "Confirm, cancel invite" : "Cancel invite"}
+                      </Text>
+                    </Pressable>
                   </View>
                 ))}
               </View>
