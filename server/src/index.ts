@@ -11,7 +11,6 @@ import { authRouter } from "./routes/auth.js";
 import { appOpensRouter } from "./routes/appOpens.js";
 import { checkinsRouter } from "./routes/checkins.js";
 import { injectionLogsRouter } from "./routes/injectionLogs.js";
-import { mealBuilderRouter } from "./routes/mealBuilder.js";
 import { nutritionRouter } from "./routes/nutrition.js";
 import { shareRouter } from "./routes/share.js";
 import { stackItemsRouter } from "./routes/stackItems.js";
@@ -30,7 +29,6 @@ app.use("/injection-logs", requireAuth, injectionLogsRouter);
 app.use("/checkins", requireAuth, checkinsRouter);
 app.use("/app-opens", requireAuth, appOpensRouter);
 app.use("/nutrition", requireAuth, nutritionRouter);
-app.use("/meal-builder", requireAuth, mealBuilderRouter);
 app.use("/assistant", requireAuth, assistantRouter);
 app.use("/share", requireAuth, shareRouter);
 

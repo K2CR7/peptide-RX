@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CADENCE_OPTIONS, DEFAULT_CADENCE, type CheckinCadence } from "../data/checkinCadence";
-import { GOAL_OPTIONS, deriveNutritionGoal } from "../data/goals";
+import { GOAL_OPTIONS } from "../data/goals";
 import { MEDICATION_OPTIONS } from "../data/medications";
 import { INTERACTION_DISCLAIMER } from "../data/peptideInteractions";
 import { type BirthDateParts, parseBirthDate } from "../lib/birthDate";
@@ -64,7 +64,6 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
         medications: meds,
         ...(usedBefore !== null ? { usedPeptidesBefore: usedBefore } : {}),
         ...(priorNote.trim() ? { priorExperienceNote: priorNote.trim() } : {}),
-        ...(goals.length > 0 ? { nutritionGoal: deriveNutritionGoal(goals) } : {}),
         checkinCadence: cadence,
         onboarded: true,
       });
