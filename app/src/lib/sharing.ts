@@ -48,6 +48,19 @@ export interface ShareGrant {
   scopeNutrition: boolean;
   clinician?: Party | null;
   patient?: Party | null;
+
+  /*
+    THE CONVERSATION, SUMMARISED -- but only from the two LIST routes.
+
+    `/share/grants` and `/share/patients` carry the last line and how much
+    is waiting, because a conversation list that shows only a name is a
+    list of doors. Minting, patching and redeeming a grant return the grant
+    alone, so these are optional rather than quietly defaulted: a zero
+    unread count and "no messages yet" are different claims, and a type
+    that cannot tell them apart invites a screen to make the wrong one.
+  */
+  lastMessage?: { body: string; senderId: string; createdAt: string } | null;
+  unreadCount?: number;
 }
 
 export interface ShareMessage {
@@ -58,6 +71,9 @@ export interface ShareMessage {
   readAt: string | null;
 }
 
+/** How much of a conversation is waiting for the signed-in reader. */
+export const unreadOf = (g: ShareGrant) => g.unreadCount ?? 0;
+
 /** Live means redeemed and not withdrawn: the only state that reads data. */
 export const isLive = (g: ShareGrant) => g.acceptedAt !== null && g.revokedAt === null;
 export const isPending = (g: ShareGrant) =>
@@ -65,8 +81,12 @@ export const isPending = (g: ShareGrant) =>
 
 /* ------------------------------------------------------------ as patient */
 
-export function useGrants() {
-  return useQuery({ queryKey: ["grants"], queryFn: () => api.get<ShareGrant[]>("/share/grants") });
+export function useGrants(enabled = true) {
+  return useQuery({
+    queryKey: ["grants"],
+    queryFn: () => api.get<ShareGrant[]>("/share/grants"),
+    enabled,
+  });
 }
 
 export function useCreateGrant() {
@@ -95,10 +115,38 @@ export function useRevokeGrant() {
   });
 }
 
+/*
+  HOW MUCH IS WAITING, FOR THE TAB BAR.
+
+  One hook for both sides, because the two list routes answer the same
+  question from opposite ends and a bar that had to know which role it was
+  drawing would be the role fork spreading into the navigation.
+
+  THE ROLE DECIDES WHICH QUERY RUNS, not which answer is used. A patient
+  asking /share/patients would get an empty list rather than an error, but
+  it would still be a request made every poll for a screen that account
+  cannot reach, so the wrong one is simply disabled.
+
+  This deliberately does NOT poll. The lists are refetched when a tab is
+  opened and when a message is sent; a badge that updates within a few
+  seconds of arriving on the screen is worth one request, and a badge that
+  updates every ten seconds forever is worth a battery.
+*/
+export function useUnread(isClinician: boolean): number {
+  const mine = useGrants(!isClinician);
+  const theirs = usePatients(isClinician);
+  const rows = (isClinician ? theirs.data : mine.data) ?? [];
+  return rows.reduce((n, g) => n + (g.unreadCount ?? 0), 0);
+}
+
 /* ---------------------------------------------------------- as clinician */
 
-export function usePatients() {
-  return useQuery({ queryKey: ["patients"], queryFn: () => api.get<ShareGrant[]>("/share/patients") });
+export function usePatients(enabled = true) {
+  return useQuery({
+    queryKey: ["patients"],
+    queryFn: () => api.get<ShareGrant[]>("/share/patients"),
+    enabled,
+  });
 }
 
 export function useAcceptInvite() {

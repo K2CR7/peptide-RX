@@ -10,28 +10,46 @@ NOTHING ON THIS SCREEN IS A POWER. Every row here exists because a patient
 created a grant, chose its categories and has not revoked it. There is no
 search, no directory and no way to reach anyone who has not handed over a
 code: a provider cannot find a patient, only be given one.
+
+WHAT THIS SCREEN WAS, and it was the same mistake the patient's Care tab
+made. A code box and an "Add a patient" heading pinned to the top of the
+page forever -- a control used once per relationship, sitting above the
+work, read every single time. Then a paragraph explaining the feature to
+somebody who has been using it for a month. Then "Shared with you" over a
+stack of bordered cards, each with two text links in it.
+
+The code box is now a + in the header, where every list in every app keeps
+the thing that adds to it. The paragraph only appears when the list is
+empty, which is the one time it is information rather than furniture. And
+a patient is a row you touch, not a card with a link on it reading "Open
+record".
 */
 import { useState } from "react";
-import { ScrollView, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type ShareGrant, useAcceptInvite, usePatients } from "../lib/sharing";
-import { useAuthStore } from "../store/authStore";
-import { Blank, Card, CardAction, grantedScopes, partyName } from "../components/careBits";
+import { Blank, Initials, RowRule, grantedScopes, partyName } from "../components/careBits";
 import { PatientRecordSheet } from "../components/PatientRecordSheet";
-import { ThreadSheet } from "../components/ThreadSheet";
-import { Button, ErrorText, SectionLabel } from "../components/primitives";
-import { colors, font, radii, space, type } from "../theme";
+import { ChevronRight, Disclosure } from "../components/icons";
+import { Button, ErrorText } from "../components/primitives";
+import { HIT, colors, font, radii, space, type } from "../theme";
+
+/** The day access started, which is the one date a provider actually uses:
+    it bounds how far back anything they are looking at can go. */
+const since = (g: ShareGrant) =>
+  g.acceptedAt
+    ? new Date(g.acceptedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })
+    : null;
 
 export function PatientsScreen() {
   const insets = useSafeAreaInsets();
-  const me = useAuthStore((s) => s.user);
   const patients = usePatients();
   const accept = useAcceptInvite();
 
   const [code, setCode] = useState("");
+  const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [record, setRecord] = useState<ShareGrant | null>(null);
-  const [thread, setThread] = useState<{ id: string; title: string } | null>(null);
 
   const theirs = patients.data ?? [];
 
@@ -40,6 +58,7 @@ export function PatientsScreen() {
     try {
       await accept.mutateAsync(code);
       setCode("");
+      setAdding(false);
     } catch {
       /*
         One message for every failure, because the server gives one
@@ -52,87 +71,135 @@ export function PatientsScreen() {
     }
   };
 
+  /* Open on its own when there is nobody yet: on an empty list the code box
+     is not a rare control, it is the only thing to do on the screen. */
+  const open = adding || theirs.length === 0;
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView
         contentContainerStyle={{
-          padding: space.xl,
+          paddingHorizontal: space.xl,
           paddingTop: insets.top + space.xl,
           paddingBottom: space.section,
-          gap: space.lg,
         }}
       >
-        <View style={{ gap: 4 }}>
-          <Text style={type.title}>Patients</Text>
-          <Text style={type.meta}>
-            People who have shared a record with you. They choose what you can see and can end it
-            at any time.
-          </Text>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: space.sm,
+            paddingBottom: space.md,
+          }}
+        >
+          <Text style={[type.title, { flex: 1 }]}>Patients</Text>
+          {theirs.length > 0 && (
+            <Pressable
+              onPress={() => setAdding((v) => !v)}
+              hitSlop={HIT}
+              accessibilityRole="button"
+              accessibilityLabel={adding ? "Close the invite code box" : "Add a patient with an invite code"}
+              accessibilityState={{ expanded: adding }}
+              style={({ pressed }) => ({
+                width: 40,
+                height: 40,
+                alignItems: "center",
+                justifyContent: "center",
+                borderRadius: radii.md,
+                borderWidth: 1,
+                borderColor: colors.hairline,
+                backgroundColor: colors.panel,
+                opacity: pressed ? 0.7 : 1,
+              })}
+            >
+              <Disclosure size={18} color={colors.ink2} open={adding} />
+            </Pressable>
+          )}
         </View>
 
-        <SectionLabel>Add a patient</SectionLabel>
-
-        <View style={{ flexDirection: "row", gap: space.sm }}>
-          <TextInput
-            value={code}
-            onChangeText={(v) => setCode(v.toUpperCase())}
-            placeholder="Invite code"
-            placeholderTextColor={colors.ink3}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            maxLength={8}
-            style={{
-              flex: 1,
-              borderWidth: 1,
-              borderColor: colors.hairline,
-              backgroundColor: colors.panel,
-              borderRadius: radii.md,
-              paddingHorizontal: 12,
-              minHeight: 44,
-              fontFamily: font.numeralMedium,
-              fontSize: 16,
-              letterSpacing: 2,
-              color: colors.ink,
-            }}
-          />
-          <Button label="Accept" onPress={redeem} loading={accept.isPending} />
-        </View>
-
-        <SectionLabel>Shared with you</SectionLabel>
-
-        {theirs.length === 0 && (
-          <Blank>No one has shared a record with you. Ask them for an invite code.</Blank>
+        {open && (
+          <View style={{ gap: space.sm, paddingBottom: space.lg }}>
+            {theirs.length === 0 && (
+              <Text style={type.meta}>
+                Patients appear here when they give you an invite code. You see only what they
+                choose, and they can end it at any time.
+              </Text>
+            )}
+            <View style={{ flexDirection: "row", gap: space.sm }}>
+              <TextInput
+                value={code}
+                onChangeText={(v) => setCode(v.toUpperCase())}
+                placeholder="Invite code"
+                placeholderTextColor={colors.ink3}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                maxLength={8}
+                accessibilityLabel="Invite code"
+                style={{
+                  flex: 1,
+                  borderWidth: 1,
+                  borderColor: colors.hairline2,
+                  backgroundColor: colors.panel,
+                  borderRadius: radii.md,
+                  paddingHorizontal: 12,
+                  minHeight: 44,
+                  fontFamily: font.numeralMedium,
+                  fontSize: 16,
+                  letterSpacing: 2,
+                  color: colors.ink,
+                }}
+              />
+              <Button label="Accept" onPress={redeem} loading={accept.isPending} />
+            </View>
+            <ErrorText>{error}</ErrorText>
+          </View>
         )}
 
-        {theirs.map((g) => (
-          <Card key={g.id}>
-            <Text style={type.headingSm} numberOfLines={1}>
-              {partyName(g, "patient")}
-            </Text>
-            <Text style={type.metaSm}>{grantedScopes(g)}</Text>
-            <View style={{ flexDirection: "row", gap: space.lg }}>
-              {!g.revokedAt && (
-                <CardAction label="Open record" onPress={() => setRecord(g)} />
-              )}
-              <CardAction
-                label="Messages"
-                onPress={() => setThread({ id: g.id, title: partyName(g, "patient") })}
-              />
-            </View>
-          </Card>
-        ))}
+        {theirs.length === 0 && !accept.isPending && (
+          <Blank>Nobody has shared a record with you yet.</Blank>
+        )}
 
-        <ErrorText>{error}</ErrorText>
+        {theirs.map((g, i) => {
+          const name = partyName(g, "patient");
+          const started = since(g);
+          return (
+            <View key={g.id}>
+              {i > 0 && <RowRule />}
+              <Pressable
+                onPress={() => setRecord(g)}
+                accessibilityRole="button"
+                accessibilityLabel={`${name}. ${grantedScopes(g)}.${started ? ` Shared since ${started}.` : ""} Open their record.`}
+                style={({ pressed }) => ({
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: space.md,
+                  paddingVertical: space.md,
+                  opacity: pressed ? 0.6 : 1,
+                })}
+              >
+                <Initials name={name} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={{ fontFamily: font.semibold, fontSize: 15, color: colors.ink }} numberOfLines={1}>
+                    {name}
+                  </Text>
+                  {/*
+                    What they share and since when, on one line. These are
+                    the two facts that bound everything behind the row: what
+                    is in there, and how far back it can possibly go.
+                  */}
+                  <Text style={type.metaSm} numberOfLines={1}>
+                    {grantedScopes(g)}
+                    {started && !g.revokedAt ? ` · since ${started}` : ""}
+                  </Text>
+                </View>
+                <ChevronRight size={16} color={colors.ink3} />
+              </Pressable>
+            </View>
+          );
+        })}
       </ScrollView>
 
       <PatientRecordSheet grant={record} onClose={() => setRecord(null)} />
-
-      <ThreadSheet
-        grantId={thread?.id ?? null}
-        title={thread?.title ?? ""}
-        meId={me?.id ?? ""}
-        onClose={() => setThread(null)}
-      />
     </View>
   );
 }

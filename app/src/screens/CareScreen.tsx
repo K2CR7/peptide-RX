@@ -47,6 +47,10 @@ export function CareScreen() {
   const [settings, setSettings] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [past, setPast] = useState<{ id: string; title: string } | null>(null);
+  /* The keyboard has to lift the composer by exactly what is above it, and
+     what is above it includes a safe-area inset this screen cannot know
+     until it has been laid out once. */
+  const [headerH, setHeaderH] = useState(0);
 
   const all = grants.data ?? [];
   const live = all.filter((g) => g.acceptedAt && !g.revokedAt);
@@ -72,6 +76,7 @@ export function CareScreen() {
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
         <TourTarget id="care-invite">
           <View
+            onLayout={(e) => setHeaderH(e.nativeEvent.layout.height)}
             style={{
               flexDirection: "row",
               alignItems: "center",
@@ -87,6 +92,14 @@ export function CareScreen() {
               <Text style={type.title} numberOfLines={1}>
                 {partyName(current, "clinician")}
               </Text>
+              {/*
+                "Can see your record" rather than anything about care,
+                monitoring or review. Every one of those words implies a
+                clinician is overseeing a protocol, which is the one claim
+                this product must never make -- see the note at the top of
+                this file, and CareSettingsSheet for the plainer version
+                the patient reads before they decide.
+              */}
               <Text style={type.metaSm}>Can see your record</Text>
             </View>
             <Pressable
@@ -159,7 +172,12 @@ export function CareScreen() {
           </ScrollView>
         )}
 
-        <Thread grantId={current.id} meId={me?.id ?? ""} />
+        <Thread
+          grantId={current.id}
+          meId={me?.id ?? ""}
+          bottomInset={space.sm}
+          keyboardOffset={headerH}
+        />
 
         <CareSettingsSheet
           visible={settings}
@@ -176,6 +194,7 @@ export function CareScreen() {
         <ThreadSheet
           grantId={past?.id ?? null}
           title={past?.title ?? ""}
+          subtitle="Sharing ended"
           meId={me?.id ?? ""}
           onClose={() => setPast(null)}
         />

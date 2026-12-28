@@ -50,6 +50,66 @@ const publicGrant = {
   scopeNutrition: true,
 } as const;
 
+/*
+  THE LAST LINE AND THE UNREAD COUNT.
+
+  A conversation list that carries only a name is a list of doors. What
+  decides which row you open is the last thing said and whether anything is
+  waiting, so both list routes return them and neither screen has to fetch
+  every thread to find out.
+
+  TWO QUERIES FOR THE WHOLE LIST, not two per row. Postgres returns the
+  newest message per grant with DISTINCT ON, which Prisma exposes as
+  `distinct` alongside an ordered findMany -- the order has to start with
+  the distinct column for that to be legal -- and the unread tally is one
+  groupBy. Neither grows with the number of conversations.
+
+  UNREAD IS COUNTED FROM THE VIEWER'S SIDE, which is the only side that
+  makes sense: a message is unread if somebody ELSE wrote it and this
+  reader has not opened the thread since. Your own messages are never
+  unread to you, and the thread route is what clears them.
+*/
+type WithConversation<T> = T & {
+  lastMessage: { body: string; senderId: string; createdAt: Date } | null;
+  unreadCount: number;
+};
+
+async function withConversations<T extends { id: string }>(
+  grants: T[],
+  viewerId: string,
+): Promise<WithConversation<T>[]> {
+  const ids = grants.map((g) => g.id);
+  if (ids.length === 0) return [];
+
+  const [latest, unread] = await Promise.all([
+    prisma.shareMessage.findMany({
+      where: { grantId: { in: ids } },
+      orderBy: [{ grantId: "asc" }, { createdAt: "desc" }],
+      distinct: ["grantId"],
+      select: { grantId: true, body: true, senderId: true, createdAt: true },
+    }),
+    prisma.shareMessage.groupBy({
+      by: ["grantId"],
+      where: { grantId: { in: ids }, senderId: { not: viewerId }, readAt: null },
+      _count: { _all: true },
+    }),
+  ]);
+
+  const lastBy = new Map(latest.map((m) => [m.grantId, m]));
+  const countBy = new Map(unread.map((u) => [u.grantId, u._count._all]));
+
+  return grants.map((g) => {
+    const last = lastBy.get(g.id);
+    return {
+      ...g,
+      lastMessage: last
+        ? { body: last.body, senderId: last.senderId, createdAt: last.createdAt }
+        : null,
+      unreadCount: countBy.get(g.id) ?? 0,
+    };
+  });
+}
+
 /* ---------------------------------------------------------------- patient */
 
 /** Everyone the signed-in user has let in, live or not. */
@@ -62,7 +122,7 @@ shareRouter.get("/grants", async (req, res) => {
       clinician: { select: { id: true, name: true, email: true } },
     },
   });
-  res.json(grants);
+  res.json(await withConversations(grants, req.userId!));
 });
 
 /** Mint an invite. */
@@ -161,7 +221,7 @@ shareRouter.get("/patients", async (req, res) => {
       patient: { select: { id: true, name: true, email: true } },
     },
   });
-  res.json(grants);
+  res.json(await withConversations(grants, req.userId!));
 });
 
 /* ----------------------------------------------------------------- thread */

@@ -167,6 +167,25 @@ export function CareSettingsSheet({
             {live.map((g) => (
               <View key={g.id} style={{ gap: space.sm }}>
                 <SectionLabel>{partyName(g, "clinician")} can see</SectionLabel>
+
+                {/*
+                  WHO THIS ACTUALLY IS, which this app does not know.
+
+                  Every telehealth product that shows a credential behind a
+                  name has a credentialing process behind the credential --
+                  an NPI lookup, a state licence check, monitoring. This has
+                  none of those, so a tick beside a doctor's name would be a
+                  claim made out of nothing, and the one place it would be
+                  believed is the screen where somebody decides to hand over
+                  their medical record.
+
+                  So it says what is true. The name came from the person who
+                  typed it, the code is what let them in, and the patient is
+                  the only verification in the system.
+                */}
+                <Text style={type.metaSm}>
+                  Name entered by them. Not verified by peptide-RX.
+                </Text>
                 <Group>
                   {SCOPES.map((s, i) => (
                     <ScopeRow
@@ -214,6 +233,25 @@ export function CareSettingsSheet({
                     {confirmRevoke === g.id ? "Confirm, end access" : "End access"}
                   </Text>
                 </Pressable>
+
+                {/*
+                  WHAT ENDING ACCESS DOES AND DOES NOT DO, said before it is
+                  done rather than after.
+
+                  Revocation only ever works forwards. Access stops, the
+                  conversation freezes and stays readable to both sides, and
+                  nothing is deleted -- which means anything this person has
+                  already looked at, they have already looked at. A product
+                  that let somebody press "End access" believing it unsaw
+                  their record would be lying about the only control on this
+                  screen that matters.
+                */}
+                {confirmRevoke === g.id && (
+                  <Text style={type.metaSm}>
+                    They stop seeing new entries. Messages are kept, read only. They may have
+                    already seen what was shared.
+                  </Text>
+                )}
               </View>
             ))}
 
