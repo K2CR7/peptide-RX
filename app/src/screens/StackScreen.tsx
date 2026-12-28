@@ -15,12 +15,14 @@ import { LearnScreen } from "../screens/LearnScreen";
 import {
   type StackItem,
   useArchiveStackItem,
+  useArchivedStackItems,
+  useRestoreStackItem,
   useCreateStackItem,
   useUpdateStackItem,
   useInjectionLogs,
   useStackItems,
 } from "../lib/queries";
-import { AsyncBlock, Button, ErrorText, Panel } from "../components/primitives";
+import { AsyncBlock, Button, ErrorText, Panel, SectionLabel } from "../components/primitives";
 import { TourTarget, useTour } from "../components/tour";
 import { MonthCalendar } from "../components/MonthCalendar";
 import { NasalSprayIcon, PillBottleIcon, VialSyringeIcon } from "../components/RouteIcons";
@@ -95,6 +97,7 @@ export function StackScreen() {
   const { data: items, isLoading, isError, refetch } = useStackItems();
   // Every log, once, rather than one request per row.
   const { data: allLogs } = useInjectionLogs();
+  const { data: removed } = useArchivedStackItems();
 
   const [addOpen, setAddOpen] = useState(false);
   const [learnOpen, setLearnOpen] = useState(false);
@@ -209,6 +212,30 @@ export function StackScreen() {
                 onOpen={() => setDetailFor(item)}
               />
             ))}
+          </View>
+        )}
+
+        {/*
+          Removing an item archives it, which is right: the injection history
+          behind it survives and past weeks keep reading truthfully. But until
+          now that was the end of it. Nothing in the app could list an archived
+          item or bring one back, while the server had accepted
+          ?includeArchived=true and archived:false the whole time.
+
+          So one mis-tap on "Yes, remove it" put a compound, and every dose
+          logged against it, somewhere its owner could not reach: in the
+          database, served by the API, invisible to every screen.
+
+          It only appears when there is something in it.
+        */}
+        {removed && removed.length > 0 && (
+          <View style={{ gap: space.sm, marginTop: space.md }}>
+            <SectionLabel>Removed</SectionLabel>
+            <View style={[panel, { overflow: "hidden" }]}>
+              {removed.map((item, i) => (
+                <RemovedRow key={item.id} item={item} first={i === 0} />
+              ))}
+            </View>
           </View>
         )}
 
@@ -827,6 +854,54 @@ function InteractionNotice({
         ))}
         <Text style={[type.metaSm, { lineHeight: 17 }]}>{INTERACTION_DISCLAIMER}</Text>
       </View>
+    </View>
+  );
+}
+
+/**
+ * One removed item, with the way back. The dose is shown so two strengths of
+ * the same compound can be told apart, which is the case where putting the
+ * wrong one back matters.
+ */
+function RemovedRow({ item, first }: { item: StackItem; first: boolean }) {
+  const restore = useRestoreStackItem();
+  const [error, setError] = useState<string | null>(null);
+
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: space.md,
+        paddingHorizontal: space.lg,
+        paddingVertical: space.md,
+        borderTopWidth: first ? 0 : 1,
+        borderTopColor: colors.hairline,
+      }}
+    >
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={type.headingSm} numberOfLines={1}>
+          {item.peptideName}
+        </Text>
+        <Text style={type.metaSm}>{formatDose(item.dose, item.unit)}</Text>
+        {error && <ErrorText>{error}</ErrorText>}
+      </View>
+      <Button
+        label="Put back"
+        variant="quiet"
+        size="sm"
+        // The primitive already handles the busy state, including
+        // accessibilityState.busy for a screen reader.
+        loading={restore.isPending}
+        loadingLabel="Putting back"
+        onPress={() => {
+          setError(null);
+          restore.mutate(item.id, {
+            onError: () => setError("Couldn't put that back. Try again."),
+          });
+        }}
+      />
     </View>
   );
 }

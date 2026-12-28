@@ -36,10 +36,52 @@ export function useCreateStackItem() {
   });
 }
 
+/*
+  REMOVING AND PUTTING BACK.
+
+  Removing an item archives it instead of deleting it, so the injection
+  history behind it survives and past weeks keep reading truthfully. That is
+  the right call. The half that was missing is that NOTHING IN THE APP COULD
+  SEE AN ARCHIVED ITEM OR BRING ONE BACK.
+
+  The server had the whole contract the entire time: GET accepts
+  ?includeArchived=true, and PATCH accepts archived:false to undo. The client
+  used exactly the half that hides things. So a mis-tap on "Yes, remove it"
+  put a compound, and every dose logged against it, somewhere the owner of
+  the data could not reach it again -- present in the database, reachable by
+  the API, invisible to every screen.
+
+  Both halves are here now, and the Stack screen has a Removed section.
+*/
 export function useArchiveStackItem() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api.patch(`/stack-items/${id}`, { archived: true }),
+    // ["stackItems"] is a PREFIX of ["stackItems", "archived"], and
+    // invalidateQueries matches by prefix unless told otherwise, so this one
+    // call refetches the stack and the removed list together.
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["stackItems"] }),
+  });
+}
+
+/** Items the user has removed. Separate key so the stack itself is untouched. */
+export function useArchivedStackItems() {
+  return useQuery({
+    queryKey: ["stackItems", "archived"],
+    queryFn: async () => {
+      const all = await api.get<StackItem[]>("/stack-items?includeArchived=true");
+      return all.filter((i) => i.archivedAt !== null);
+    },
+  });
+}
+
+export function useRestoreStackItem() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.patch(`/stack-items/${id}`, { archived: false }),
+    // ["stackItems"] is a PREFIX of ["stackItems", "archived"], and
+    // invalidateQueries matches by prefix unless told otherwise, so this one
+    // call refetches the stack and the removed list together.
     onSuccess: () => qc.invalidateQueries({ queryKey: ["stackItems"] }),
   });
 }
