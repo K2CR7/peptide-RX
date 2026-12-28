@@ -119,6 +119,28 @@ export function CareSettingsSheet({
   const [label, setLabel] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [confirmRevoke, setConfirmRevoke] = useState<string | null>(null);
+
+  /*
+    WHEN ONE OF THESE CONTROLS DOES NOT WORK.
+
+    Both mutations carried an onSuccess and no onError, and both call sites
+    fired and moved on: `(revoke.mutate(g.id), setConfirmRevoke(null))` closes
+    the confirmation in the same expression that starts the request, so it
+    closed whether or not the request ever arrived.
+
+    On a dead network that produced the worst reading available. The
+    confirmation disappears, which is exactly what it does when it works, and
+    the row stays, because the refetch only runs on success. A patient is left
+    unable to tell whether they have ended their clinician's access, on the one
+    screen where that question has an answer they are entitled to.
+
+    Keyed by grant id because only one of these runs at a time and the message
+    belongs against the row it came from, not at the top of the sheet.
+  */
+  const [rowError, setRowError] = useState<{ id: string; message: string } | null>(null);
+
+  const failed = (id: string, fallback: string) => (e: unknown) =>
+    setRowError({ id, message: e instanceof Error && e.message ? e.message : fallback });
   const [adding, setAdding] = useState(false);
 
   const live = grants.filter((g) => !g.revokedAt && g.acceptedAt);
@@ -194,11 +216,15 @@ export function CareSettingsSheet({
                       on={g[s.key]}
                       first={i === 0}
                       disabled={updateScopes.isPending}
-                      onPress={() =>
-                        updateScopes.mutate({ id: g.id, [s.key]: !g[s.key] } as {
-                          id: string;
-                        } & Partial<Record<ScopeKey, boolean>>)
-                      }
+                      onPress={() => {
+                        setRowError(null);
+                        updateScopes.mutate(
+                          { id: g.id, [s.key]: !g[s.key] } as {
+                            id: string;
+                          } & Partial<Record<ScopeKey, boolean>>,
+                          { onError: failed(g.id, "Could not change what they can see.") },
+                        );
+                      }}
                     />
                   ))}
                 </Group>
@@ -213,8 +239,12 @@ export function CareSettingsSheet({
                 <Pressable
                   onPress={() =>
                     confirmRevoke === g.id
-                      ? (revoke.mutate(g.id), setConfirmRevoke(null))
-                      : setConfirmRevoke(g.id)
+                      ? (setRowError(null),
+                        revoke.mutate(g.id, {
+                          onSuccess: () => setConfirmRevoke(null),
+                          onError: failed(g.id, "Could not end access."),
+                        }))
+                      : (setRowError(null), setConfirmRevoke(g.id))
                   }
                   accessibilityRole="button"
                   style={({ pressed }) => ({
@@ -230,9 +260,15 @@ export function CareSettingsSheet({
                       color: confirmRevoke === g.id ? colors.amber : colors.ink3,
                     }}
                   >
-                    {confirmRevoke === g.id ? "Confirm, end access" : "End access"}
+                    {confirmRevoke === g.id
+                      ? revoke.isPending
+                        ? "Ending access…"
+                        : "Confirm, end access"
+                      : "End access"}
                   </Text>
                 </Pressable>
+
+                {rowError?.id === g.id && <ErrorText>{rowError.message}</ErrorText>}
 
                 {/*
                   WHAT ENDING ACCESS DOES AND DOES NOT DO, said before it is
@@ -311,8 +347,12 @@ export function CareSettingsSheet({
                     <Pressable
                       onPress={() =>
                         confirmRevoke === g.id
-                          ? (revoke.mutate(g.id), setConfirmRevoke(null))
-                          : setConfirmRevoke(g.id)
+                          ? (setRowError(null),
+                            revoke.mutate(g.id, {
+                              onSuccess: () => setConfirmRevoke(null),
+                              onError: failed(g.id, "Could not cancel the invite."),
+                            }))
+                          : (setRowError(null), setConfirmRevoke(g.id))
                       }
                       accessibilityRole="button"
                       accessibilityLabel={
@@ -333,9 +373,15 @@ export function CareSettingsSheet({
                           color: confirmRevoke === g.id ? colors.amber : colors.ink3,
                         }}
                       >
-                        {confirmRevoke === g.id ? "Confirm, cancel invite" : "Cancel invite"}
+                        {confirmRevoke === g.id
+                          ? revoke.isPending
+                            ? "Cancelling…"
+                            : "Confirm, cancel invite"
+                          : "Cancel invite"}
                       </Text>
                     </Pressable>
+
+                    {rowError?.id === g.id && <ErrorText>{rowError.message}</ErrorText>}
                   </View>
                 ))}
               </View>

@@ -924,7 +924,7 @@ function RemovedRow({ item, first }: { item: StackItem; first: boolean }) {
         // The primitive already handles the busy state, including
         // accessibilityState.busy for a screen reader.
         loading={restore.isPending}
-        loadingLabel="Putting back"
+        loadingLabel="Putting back…"
         onPress={() => {
           setError(null);
           restore.mutate(item.id, {
