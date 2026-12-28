@@ -26,8 +26,7 @@ import {
 import { AsyncBlock, Button, ErrorText, Panel, SectionLabel } from "../components/primitives";
 import { TourTarget, useTour } from "../components/tour";
 import { MonthCalendar } from "../components/MonthCalendar";
-import { NasalSprayIcon, PillBottleIcon, VialSyringeIcon } from "../components/RouteIcons";
-import { getRouteKey } from "../lib/injectionSites";
+import { RouteMark } from "../components/RouteIcons";
 import { useAuthStore } from "../store/authStore";
 import { INTERACTION_DISCLAIMER, cautionsFor, type InteractionSeverity } from "../data/peptideInteractions";
 import { HIT, colors, font, panel, radii, space, type } from "../theme";
@@ -296,12 +295,6 @@ export function StackScreen() {
   injection", "SubQ or IM", a missing route -- and two places deciding what
   counts as oral is how they end up disagreeing.
 */
-function RouteMark({ route }: { route: string | null | undefined }) {
-  const key = getRouteKey(route);
-  if (key === "Oral") return <PillBottleIcon size={25} color={colors.signalInk} />;
-  if (key === "Nasal spray") return <NasalSprayIcon size={25} color={colors.signalInk} />;
-  return <VialSyringeIcon size={25} color={colors.signalInk} />;
-}
 
 function StackItemRow({
   item, first, onOpen,

@@ -19,6 +19,7 @@ generated teal, so they theme with everything else.
 */
 import Svg, { Ellipse, G, Path, Rect } from "react-native-svg";
 import { colors } from "../theme";
+import { getRouteKey } from "../lib/injectionSites";
 
 interface RouteIconProps {
   size?: number;
@@ -102,4 +103,20 @@ export function PillBottleIcon({ size = 24, color = colors.signalInk }: RouteIco
       </G>
     </Svg>
   );
+}
+
+/*
+  Which of the three icons a route gets.
+
+  This function existed twice, character for character, in StackScreen and
+  PatientRecordSheet, differing only in the number 25 against the number 22.
+  A whole component duplicated to change one size, which then has two places
+  to update when a route is added and no way to notice the second was
+  missed.
+*/
+export function RouteMark({ route, size = 25 }: { route: string | null | undefined; size?: number }) {
+  const key = getRouteKey(route);
+  if (key === "Oral") return <PillBottleIcon size={size} color={colors.signalInk} />;
+  if (key === "Nasal spray") return <NasalSprayIcon size={size} color={colors.signalInk} />;
+  return <VialSyringeIcon size={size} color={colors.signalInk} />;
 }
