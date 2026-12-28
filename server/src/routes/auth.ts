@@ -308,7 +308,6 @@ authRouter.post("/me/reset", requireAuth, async (req, res) => {
       prisma.stackItem.deleteMany({ where: { userId } }),
       prisma.checkin.deleteMany({ where: { userId } }),
       prisma.nutritionLog.deleteMany({ where: { userId } }),
-      prisma.nutritionPlan.deleteMany({ where: { userId } }),
     ]);
   }
 
