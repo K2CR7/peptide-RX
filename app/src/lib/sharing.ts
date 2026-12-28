@@ -12,6 +12,7 @@ to keep it safe. If a scope toggle in this file disagreed with the server
 it would be a cosmetic bug, not a leak -- which is the only arrangement
 worth having.
 */
+import type { FoodEntry } from "./food";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import type { Checkin, InjectionLog, StackItem } from "./queries";
@@ -231,7 +232,7 @@ export function usePatientCheckins(patientId: string | null, enabled: boolean) {
 export function usePatientNutritionLogs(patientId: string | null, enabled: boolean) {
   return useQuery({
     queryKey: ["nutritionLogs", patientId],
-    queryFn: () => api.get<unknown[]>(`/nutrition/logs?patient=${patientId}`),
+    queryFn: () => api.get<FoodEntry[]>(`/nutrition/logs?patient=${patientId}`),
     enabled: patientId !== null && enabled,
     retry: false,
   });

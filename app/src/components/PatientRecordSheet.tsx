@@ -23,6 +23,7 @@ import { ChatIcon, ChevronRight } from "./icons";
 import { NasalSprayIcon, PillBottleIcon, VialSyringeIcon } from "./RouteIcons";
 import { getRouteKey } from "../lib/injectionSites";
 import { doseParts } from "../lib/dose";
+import { type FoodEntry, average, num, startOfDay } from "../lib/food";
 import {
   type ShareGrant,
   usePatientCheckins,
@@ -356,22 +357,122 @@ export function PatientRecordSheet({
             <NotShared what="Nutrition logs" />
           ) : (
             <Panel>
-              {/*
-                A count, not the meals. What a provider wants from this
-                category at a glance is whether the person is logging at
-                all; the detail of what they ate is a conversation, and
-                rendering somebody's full food diary into a read-only
-                scroll is a different screen from this one.
-              */}
-              <Text style={type.meta}>
-                {(nutrition.data?.length ?? 0) === 0
-                  ? "Nothing logged yet."
-                  : `${nutrition.data?.length} meals logged.`}
-              </Text>
+              <FuelSummary entries={nutrition.data ?? []} />
             </Panel>
           )}
         </ScrollView>
       </PhoneModalFrame>
     </Modal>
+  );
+}
+
+/*
+  THE FOOD LOG, AS A CLINICIAN SEES IT.
+
+  Not the diary. Rendering somebody's full list of meals into a read-only
+  scroll is a different screen from this one, and what a provider needs at a
+  glance is whether the person is logging at all, roughly what they are
+  taking in, and whether meals are being finished -- the appetite question,
+  which on these drugs is the one that changes decisions.
+
+  EVERY FIGURE HERE IS THE PATIENT'S OWN, and the arithmetic is the same
+  module the patient's own screen uses, so the two can never disagree. No
+  target is drawn, nothing is scored, nothing is flagged. A provider reading
+  "1,320 kcal a day over 5 logged days" can decide what that means; an app
+  printing "below target" would have decided for them, which is both outside
+  what this app may do and outside what it could possibly know.
+
+  AND IT SAYS WHAT IT DOES NOT KNOW. Most entries in a log with no food
+  database behind it carry no numbers at all, so an average drawn without
+  saying how thin the evidence under it is would be the most misleading thing
+  on this screen. The count of unmeasured entries is not a footnote here, it
+  is what tells a clinician how far to trust the figure above it.
+*/
+function FuelSummary({ entries }: { entries: FoodEntry[] }) {
+  const summary = useMemo(() => {
+    if (entries.length === 0) return null;
+
+    const kcal = average(entries, "kcal", 7);
+    const protein = average(entries, "proteinG", 7);
+
+    /* The last seven days on the reader's clock. Close enough for a
+       summary, and the alternative is shipping the patient's timezone
+       around with every row. */
+    const cutoff = startOfDay(new Date());
+    cutoff.setDate(cutoff.getDate() - 6);
+    const recent = entries.filter((e) => new Date(e.loggedAt) >= cutoff);
+
+    const days = new Set(
+      recent.map((e) => startOfDay(new Date(e.loggedAt)).getTime()),
+    ).size;
+    const barely = recent.filter((e) => e.portion === "BARELY");
+    const unfinished = recent.filter(
+      (e) => e.portion === "PARTIAL" || e.portion === "BARELY",
+    );
+    const rough = recent.filter((e) => (e.symptom ?? 0) >= 2);
+    const missing = recent.filter(
+      (e) =>
+        e.kcal === null &&
+        e.proteinG === null &&
+        e.carbsG === null &&
+        e.fatG === null,
+    );
+
+    return { kcal, protein, days, recent, barely, unfinished, rough, missing };
+  }, [entries]);
+
+  if (summary === null) {
+    return <Text style={type.meta}>Nothing logged yet.</Text>;
+  }
+
+  const { kcal, protein, days, recent, barely, unfinished, rough, missing } = summary;
+
+  return (
+    <View style={{ gap: space.sm }}>
+      {(kcal || protein) && (
+        <Text style={{ fontFamily: font.numeralMedium, fontSize: 20, color: colors.ink }}>
+          {kcal ? num(kcal.value) : ""}
+          {kcal ? <Text style={{ fontSize: 13, color: colors.ink3 }}> kcal</Text> : null}
+          {kcal && protein ? <Text style={{ color: colors.ink3 }}>{"  ·  "}</Text> : null}
+          {protein ? num(protein.value) : ""}
+          {protein ? (
+            <Text style={{ fontSize: 13, color: colors.ink3 }}>g protein</Text>
+          ) : null}
+          <Text style={{ fontFamily: font.regular, fontSize: 13, color: colors.ink3 }}>
+            {" a day"}
+          </Text>
+        </Text>
+      )}
+
+      <Text style={type.meta}>
+        {recent.length} {recent.length === 1 ? "entry" : "entries"} on {days}{" "}
+        {days === 1 ? "day" : "days"}, last seven
+      </Text>
+
+      {/*
+        THE APPETITE LINE, and the reason the portion field exists at all. A
+        week of meals that were started and not finished is what a dose
+        conversation turns on, and a calorie average hides it completely:
+        the same average comes from eating less at each meal and from eating
+        normally but less often.
+      */}
+      {unfinished.length > 0 && (
+        <Text style={type.meta}>
+          {unfinished.length} of {recent.length} not finished
+          {barely.length > 0 ? `, ${barely.length} barely touched` : ""}
+        </Text>
+      )}
+
+      {/* Their own word for it, counted. Not interpreted, not graded. */}
+      {rough.length > 0 && (
+        <Text style={type.meta}>{rough.length} they marked rough or worse</Text>
+      )}
+
+      {missing.length > 0 && (
+        <Text style={type.metaSm}>
+          {missing.length} of {recent.length} with no numbers entered
+        </Text>
+      )}
+    </View>
   );
 }
