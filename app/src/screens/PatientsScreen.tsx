@@ -30,6 +30,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type ShareGrant, useAcceptInvite, usePatients } from "../lib/sharing";
 import { Blank, Initials, RowRule, grantedScopes, partyName } from "../components/careBits";
 import { PatientRecordSheet } from "../components/PatientRecordSheet";
+import { ThreadSheet } from "../components/ThreadSheet";
+import { useAuthStore } from "../store/authStore";
 import { ChevronRight, Disclosure } from "../components/icons";
 import { Button, ErrorText } from "../components/primitives";
 import { HIT, colors, font, radii, space, type } from "../theme";
@@ -43,6 +45,7 @@ const since = (g: ShareGrant) =>
 
 export function PatientsScreen() {
   const insets = useSafeAreaInsets();
+  const me = useAuthStore((s) => s.user);
   const patients = usePatients();
   const accept = useAcceptInvite();
 
@@ -50,6 +53,12 @@ export function PatientsScreen() {
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [record, setRecord] = useState<ShareGrant | null>(null);
+  /*
+    Opened FROM the record rather than from the list, so the two are never
+    on screen at once: a modal over a modal is a thing react-native-web
+    renders at the document root twice and gets wrong.
+  */
+  const [thread, setThread] = useState<{ id: string; title: string; closed: boolean } | null>(null);
 
   const theirs = patients.data ?? [];
 
@@ -199,7 +208,28 @@ export function PatientsScreen() {
         })}
       </ScrollView>
 
-      <PatientRecordSheet grant={record} onClose={() => setRecord(null)} />
+      <PatientRecordSheet
+        grant={record}
+        onClose={() => setRecord(null)}
+        onMessage={() => {
+          if (!record) return;
+          const open = {
+            id: record.id,
+            title: partyName(record, "patient"),
+            closed: record.revokedAt !== null,
+          };
+          setRecord(null);
+          setThread(open);
+        }}
+      />
+
+      <ThreadSheet
+        grantId={thread?.id ?? null}
+        title={thread?.title ?? ""}
+        subtitle={thread?.closed ? "Sharing ended" : "Patient"}
+        meId={me?.id ?? ""}
+        onClose={() => setThread(null)}
+      />
     </View>
   );
 }

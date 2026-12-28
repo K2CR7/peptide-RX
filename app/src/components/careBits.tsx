@@ -233,3 +233,23 @@ export function Blank({ children }: { children: ReactNode }) {
     </View>
   );
 }
+
+/*
+  HOW LONG A CODE HAS LEFT.
+
+  An invite code is live for 72 hours and nothing on either screen said so.
+  That is the difference between "read this to your doctor on Friday" and
+  "read this to your doctor and watch them be told it is not valid", and
+  the server deliberately cannot tell them which it was -- one message for
+  every failure, so the box cannot be used to discover live codes. The only
+  place that honesty can be paid for is here, before it is handed over.
+*/
+export function expiresIn(iso: string): string {
+  const ms = new Date(iso).getTime() - Date.now();
+  if (ms <= 0) return "Expired";
+  const hours = Math.floor(ms / 3_600_000);
+  if (hours < 1) return "Expires within the hour";
+  if (hours < 24) return `Expires in ${hours}h`;
+  const days = Math.round(hours / 24);
+  return `Expires in ${days} ${days === 1 ? "day" : "days"}`;
+}

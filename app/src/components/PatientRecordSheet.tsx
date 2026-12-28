@@ -18,6 +18,8 @@ import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { BodyDay, type DayDose } from "./BodyDay";
 import { MonthCalendar } from "./MonthCalendar";
 import { PhoneModalFrame } from "./PhoneModalFrame";
+import { Initials, grantedScopes } from "./careBits";
+import { ChatIcon, ChevronRight } from "./icons";
 import { NasalSprayIcon, PillBottleIcon, VialSyringeIcon } from "./RouteIcons";
 import { getRouteKey } from "../lib/injectionSites";
 import { doseParts } from "../lib/dose";
@@ -114,10 +116,17 @@ function NotShared({ what }: { what: string }) {
 }
 
 export function PatientRecordSheet({
-  grant, onClose,
+  grant, onClose, onMessage,
 }: {
   grant: ShareGrant | null;
   onClose: () => void;
+  /*
+    Reading somebody's record is most of the way to having something to say
+    about it, and the only route to saying it was: close this, leave the
+    tab, find them in a second list, open the thread. The two screens are
+    about the same person and the same grant.
+  */
+  onMessage?: () => void;
 }) {
   const patientId = grant?.patient?.id ?? null;
   const stack = usePatientStack(grant?.scopeStack ? patientId : null);
@@ -161,14 +170,67 @@ export function PatientRecordSheet({
     <Modal visible={grant !== null} animationType="slide" onRequestClose={onClose}>
       <PhoneModalFrame backgroundColor={colors.bg}>
         <ScrollView contentContainerStyle={{ padding: space.xl, paddingBottom: space.section, gap: space.lg }}>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <View style={{ flex: 1 }}>
-              <Text style={type.title} numberOfLines={1}>{who}</Text>
-              <Text style={type.metaSm}>Read only</Text>
-            </View>
-            <Pressable onPress={onClose} hitSlop={HIT} accessibilityRole="button" accessibilityLabel="Close">
-              <Text style={{ fontFamily: font.medium, fontSize: 15, color: colors.ink2 }}>Done</Text>
+          {/*
+            THE SAME HEADER THE CONVERSATION HAS, because this is the same
+            kind of thing: somebody you drilled into from a list. It said
+            "Done" on the right, which is what you press when you have
+            finished filling something in -- there is nothing to fill in
+            and nothing to save here, and the way out is back to where you
+            came from.
+
+            The second line is what bounds everything underneath it: which
+            categories are shared, so a provider can tell an empty section
+            from a withheld one before they scroll into it.
+          */}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+            <Pressable
+              onPress={onClose}
+              hitSlop={HIT}
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+              style={({ pressed }) => ({
+                width: 36,
+                height: 36,
+                marginLeft: -space.sm,
+                alignItems: "center",
+                justifyContent: "center",
+                opacity: pressed ? 0.6 : 1,
+                transform: [{ rotate: "180deg" }],
+              })}
+            >
+              <ChevronRight size={18} color={colors.ink2} />
             </Pressable>
+
+            <Initials name={who} />
+
+            <View style={{ flex: 1 }}>
+              <Text style={type.headingSm} numberOfLines={1}>{who}</Text>
+              <Text style={type.metaSm} numberOfLines={1}>
+                {grant ? grantedScopes(grant) : "Read only"}
+              </Text>
+            </View>
+
+            {onMessage && (
+              <Pressable
+                onPress={onMessage}
+                hitSlop={HIT}
+                accessibilityRole="button"
+                accessibilityLabel={"Message " + who}
+                style={({ pressed }) => ({
+                  width: 40,
+                  height: 40,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderRadius: radii.md,
+                  borderWidth: 1,
+                  borderColor: colors.hairline,
+                  backgroundColor: colors.panel,
+                  opacity: pressed ? 0.7 : 1,
+                })}
+              >
+                <ChatIcon size={18} color={colors.ink2} />
+              </Pressable>
+            )}
           </View>
 
           {!grant?.scopeStack ? (

@@ -29,7 +29,7 @@ import {
 import { PhoneModalFrame } from "./PhoneModalFrame";
 import { CheckMark } from "./icons";
 import { Button, ErrorText, SectionLabel } from "./primitives";
-import { partyName } from "./careBits";
+import { expiresIn, partyName } from "./careBits";
 import { HIT, colors, font, radii, space, type } from "../theme";
 
 /*
@@ -289,6 +289,53 @@ export function CareSettingsSheet({
                     >
                       {g.code}
                     </Text>
+
+                    {/*
+                      WHEN IT STOPS WORKING, and a way out of it.
+
+                      Both of these were missing and they are the same
+                      omission twice. A code that quietly dies in 72 hours
+                      is a code somebody reads out and is told is invalid,
+                      with no way to tell whether the fault was the code,
+                      their typing or the account -- the server answers
+                      every failure identically on purpose, so this is the
+                      only screen where it can be said honestly.
+
+                      And an invite handed to the wrong person could not be
+                      taken back. The grant has always supported it; there
+                      was simply no control for it. Two taps, because the
+                      first one cannot be undone from here.
+                    */}
+                    <Text style={type.metaSm}>{expiresIn(g.expiresAt)}</Text>
+
+                    <Pressable
+                      onPress={() =>
+                        confirmRevoke === g.id
+                          ? (revoke.mutate(g.id), setConfirmRevoke(null))
+                          : setConfirmRevoke(g.id)
+                      }
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        confirmRevoke === g.id
+                          ? "Confirm, cancel this invite"
+                          : "Cancel the invite for " + partyName(g, "clinician")
+                      }
+                      style={({ pressed }) => ({
+                        minHeight: 40,
+                        justifyContent: "center",
+                        opacity: pressed ? 0.7 : 1,
+                      })}
+                    >
+                      <Text
+                        style={{
+                          fontFamily: font.medium,
+                          fontSize: 14,
+                          color: confirmRevoke === g.id ? colors.amber : colors.ink3,
+                        }}
+                      >
+                        {confirmRevoke === g.id ? "Confirm, cancel invite" : "Cancel invite"}
+                      </Text>
+                    </Pressable>
                   </View>
                 ))}
               </View>
