@@ -129,8 +129,15 @@ export function CyclePhaseBar({
   );
 }
 
-/** The width an ItemLane of `days` columns will occupy, so a graphic stacked
- *  under it can line up exactly rather than approximately. */
+/*
+  The width `days` columns of the old lane grid occupied.
+
+  The grid is gone, replaced by the month calendar. This survives it because
+  the cycle phase bar is still drawn at that width, so the two lined up
+  exactly rather than approximately on the screen where both appeared. Keep
+  it or re-measure the bar from something else, but do not read it as
+  describing a component that still exists.
+*/
 export function laneWidth(days: number): number {
   return days * STEP - GAP;
 }

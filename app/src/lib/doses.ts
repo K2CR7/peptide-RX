@@ -32,7 +32,10 @@ heavy day cannot push a week over 100%; the Today screen shows it.
 */
 import { cycleState } from "./cycle";
 import type { InjectionLog, StackItem } from "./queries";
-import { dowOf } from "./schedule";
+// Straight from the module that owns it. This came via schedule.ts, which
+// only re-exported it from here, so the indirection said there were two
+// answers to the question when there is one.
+import { isoWeekday as dowOf } from "./day";
 
 /*
   Re-exported rather than redefined. This module had its own copy, and so
