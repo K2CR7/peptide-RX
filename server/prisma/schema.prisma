@@ -7,6 +7,28 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+/*
+  WHICH SIDE OF THE APP THIS ACCOUNT IS ON.
+
+  Not a permission. A clinician has no powers of their own anywhere in this
+  schema: everything they can see comes from a ShareGrant that a patient
+  created and can withdraw, and every mutating route in the server writes to
+  req.userId and never reads the patient parameter. Deleting this field would
+  change what the app DRAWS and would not change what anyone can read.
+
+  It exists because the two sides want different apps. A clinician has no
+  stack, no check-ins and no macros, so the four patient tabs are four empty
+  screens for them, and the patient survey asks a provider their own body
+  weight before letting them in.
+
+  PATIENT is the default, so every account that existed before this field
+  stays what it was.
+*/
+enum Role {
+  PATIENT
+  CLINICIAN
+}
+
 enum Experience {
   BEGINNER
   INTERMEDIATE
@@ -27,19 +49,17 @@ enum NutritionGoal {
   BULK
 }
 
-/*
-How often the user intends to check in.
-
-Asked during onboarding and changeable afterwards, because the right answer
-depends entirely on what someone is running. Weekly weigh-ins on an eight-week
-cut and a two-year maintenance dose are not the same commitment, and an app
-that asks daily of someone who meant to give it monthly is teaching them to
-ignore it.
-
-Not nullable, with a default. Every account has a cadence — the survey only
-changes it — which keeps "has this been set yet" out of every screen that
-reads it.
-*/
+/**
+ * How often the user intends to check in.
+ * Asked during onboarding and changeable afterwards, because the right answer
+ * depends entirely on what someone is running. Weekly weigh-ins on an eight-week
+ * cut and a two-year maintenance dose are not the same commitment, and an app
+ * that asks daily of someone who meant to give it monthly is teaching them to
+ * ignore it.
+ * Not nullable, with a default. Every account has a cadence — the survey only
+ * changes it — which keeps "has this been set yet" out of every screen that
+ * reads it.
+ */
 enum CheckinCadence {
   DAILY
   WEEKLY
@@ -48,13 +68,14 @@ enum CheckinCadence {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
+  id           String      @id @default(cuid())
+  email        String      @unique
   passwordHash String
   name         String?
+  role         Role        @default(PATIENT)
   sex          String?
   experience   Experience?
-  createdAt    DateTime @default(now())
+  createdAt    DateTime    @default(now())
 
   // Nutrition profile inputs — feed the macro calculator, not a body-comp
   // history (Checkin.weightKg is the tracked-over-time version of weight).
@@ -72,10 +93,16 @@ model User {
   // First-run state. A null onboardedAt is what routes a new account into the
   // survey; tourCompletedAt is separate so someone can finish the survey, bail
   // out of the tour, and not be sent back through both.
-  checkinCadence      CheckinCadence @default(WEEKLY)
+  // Sharing. A user is both sides of this: grantsGiven are the providers
+  // they let in, grantsReceived are the patients who let them in.
+  grantsGiven    ShareGrant[]   @relation("PatientGrants")
+  grantsReceived ShareGrant[]   @relation("ClinicianGrants")
+  shareMessages  ShareMessage[] @relation("SentShareMessages")
 
-  onboardedAt         DateTime?
-  tourCompletedAt     DateTime?
+  checkinCadence CheckinCadence @default(WEEKLY)
+
+  onboardedAt     DateTime?
+  tourCompletedAt DateTime?
 
   // Self-reported context from onboarding, all editable afterwards. `goals`
   // uses the same vocabulary the peptide reference is tagged with, so a stated
@@ -95,17 +122,15 @@ model User {
 
 // Allows logging out of a single device and rotating refresh tokens without
 // invalidating every session — a bare "one secret in the JWT" approach can't do that.
-/*
-One row per day the user opened the app.
-
-A rest day asks nothing of the protocol, so there is no dose to log and
-nothing that could prove the day was kept. Showing up is the only signal
-available, which is why "days on protocol" counts it.
-
-Stored as a date at midnight rather than a timestamp, with a unique
-constraint on the pair, so repeated opens on one day collapse to a single
-row and the streak can't be inflated by relaunching.
-*/
+/**
+ * One row per day the user opened the app.
+ * A rest day asks nothing of the protocol, so there is no dose to log and
+ * nothing that could prove the day was kept. Showing up is the only signal
+ * available, which is why "days on protocol" counts it.
+ * Stored as a date at midnight rather than a timestamp, with a unique
+ * constraint on the pair, so repeated opens on one day collapse to a single
+ * row and the streak can't be inflated by relaunching.
+ */
 model AppOpen {
   id     String   @id @default(cuid())
   userId String
@@ -134,7 +159,24 @@ model StackItem {
   peptideName  String
   dose         Float
   unit         String
+  /**
+   * Free text, shown to the reader: "Twice daily", "2-3x daily", "2x/week
+   * (DAC)". It is copied from the peptide reference and is editable, so it
+   * cannot be the source of truth for anything the app computes.
+   */
   frequency    String
+  /**
+   * How many doses this item asks for on a day it is scheduled.
+   * The app had no such field and assumed one. Every day was collapsed to a
+   * Set of item ids in five places, so a second dose of the same compound had
+   * nowhere to be recorded: the row went disabled after the first one and the
+   * user simply could not log the rest of their day. Four peptides in the
+   * reference library ship multi-per-day frequencies, so this was not a
+   * hypothetical.
+   * Defaulted to 1, which makes every row that existed before this field
+   * correct without a backfill.
+   */
+  dosesPerDay  Int       @default(1)
   scheduleDays Int[]
   route        String?
   startedAt    DateTime  @default(now())
@@ -162,19 +204,19 @@ model InjectionLog {
 }
 
 model Checkin {
-  id           String   @id @default(cuid())
-  userId       String
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  weightKg     Float?
-  bodyFatPct   Float?
-  energy       Int?
-  mood         Int?
-  notes        String?
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weightKg   Float?
+  bodyFatPct Float?
+  energy     Int?
+  mood       Int?
+  notes      String?
   /// Feeling words picked from chips during check-in. A Postgres text[]
   /// rather than a join table: they are a closed-ish vocabulary with no
   /// attributes of their own, and nothing will ever ask who felt tired.
-  tags         String[] @default([])
-  createdAt    DateTime @default(now())
+  tags       String[] @default([])
+  createdAt  DateTime @default(now())
 
   photos CheckinPhoto[]
 
@@ -204,12 +246,83 @@ model NutritionPlan {
 }
 
 model NutritionLog {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  meal      String
-  notes     String?
-  loggedAt  DateTime @default(now())
+  id       String   @id @default(cuid())
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  meal     String
+  notes    String?
+  loggedAt DateTime @default(now())
 
   @@index([userId])
+}
+
+/**
+ * SHARING A RECORD WITH A PROVIDER.
+ * The relationship, not the person, is the unit here. A clinician is an
+ * ordinary User -- there is no separate account type -- and everything they
+ * are allowed to see or do comes from a row in this table. That means
+ * access is granted, narrowed and withdrawn in one place instead of being
+ * a property of an account, and a revoked grant cannot leave a clinician
+ * holding some capability that outlived it.
+ * SCOPES ARE PER CATEGORY AND DEFAULT CLOSED except the two that make the
+ * feature worth having. A provider who only needs to see whether doses are
+ * being taken has no business seeing progress photos, and the patient
+ * should have to opt into that rather than opt out.
+ * THE CODE IS NOT A PASSWORD. It is short enough to read aloud, so it is
+ * single-use, expires, and is only ever accepted while acceptedAt is null.
+ * Once redeemed it identifies nothing.
+ */
+model ShareGrant {
+  id String @id @default(cuid())
+
+  patientId String
+  patient   User   @relation("PatientGrants", fields: [patientId], references: [id], onDelete: Cascade)
+
+  // Null until the invite is redeemed: a grant exists before anyone holds it.
+  clinicianId String?
+  clinician   User?   @relation("ClinicianGrants", fields: [clinicianId], references: [id], onDelete: Cascade)
+
+  code  String  @unique
+  /// What the patient calls them, shown before the invite is accepted.
+  label String?
+
+  scopeStack     Boolean @default(true)
+  scopeLogs      Boolean @default(true)
+  scopeCheckins  Boolean @default(false)
+  scopePhotos    Boolean @default(false)
+  scopeNutrition Boolean @default(false)
+
+  createdAt  DateTime  @default(now())
+  expiresAt  DateTime
+  acceptedAt DateTime?
+  revokedAt  DateTime?
+
+  messages ShareMessage[]
+
+  @@index([patientId])
+  @@index([clinicianId])
+}
+
+/**
+ * Messages hang off the grant rather than off the pair of users, so the
+ * conversation has exactly the lifetime of the access that justified it.
+ * Revoking takes the thread read-only instead of orphaning it; deleting the
+ * grant takes the thread with it. A patient is never left unable to see
+ * what they were told, and a clinician never keeps a live channel to
+ * someone who has withdrawn.
+ */
+model ShareMessage {
+  id String @id @default(cuid())
+
+  grantId String
+  grant   ShareGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+
+  senderId String
+  sender   User   @relation("SentShareMessages", fields: [senderId], references: [id], onDelete: Cascade)
+
+  body      String
+  createdAt DateTime  @default(now())
+  readAt    DateTime?
+
+  @@index([grantId, createdAt])
 }

@@ -1,14 +1,10 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Select } from "../components/Select";
 import { PhoneModalFrame } from "../components/PhoneModalFrame";
 import { BookIcon, PlusMark } from "../components/icons";
-import { InjectionSitePicker } from "../components/InjectionSitePicker";
-import { siteHistory } from "../lib/injectionSites";
-import { CyclePhaseBar, ItemLane, laneWidth } from "../components/ItemGraphics";
-import { buildMatrix } from "../lib/lanes";
-import type { CellState } from "../lib/lanes";
+import { CyclePhaseBar, laneWidth } from "../components/ItemGraphics";
 import { DOSE_UNITS, doseParts, formatDose, speakDose } from "../lib/dose";
 import { PEPTIDE_REFERENCE } from "../data/peptideReference";
 import {
@@ -22,11 +18,13 @@ import {
   useCreateStackItem,
   useUpdateStackItem,
   useInjectionLogs,
-  useLogInjection,
   useStackItems,
 } from "../lib/queries";
 import { AsyncBlock, Button, ErrorText, Panel } from "../components/primitives";
 import { TourTarget, useTour } from "../components/tour";
+import { MonthCalendar } from "../components/MonthCalendar";
+import { NasalSprayIcon, PillBottleIcon, VialSyringeIcon } from "../components/RouteIcons";
+import { getRouteKey } from "../lib/injectionSites";
 import { useAuthStore } from "../store/authStore";
 import { INTERACTION_DISCLAIMER, cautionsFor, type InteractionSeverity } from "../data/peptideInteractions";
 import { HIT, colors, font, panel, radii, space, type } from "../theme";
@@ -46,6 +44,31 @@ const FREQUENCY_OPTIONS = [
   "Once weekly", "Twice weekly", "3x weekly",
   "Every other day", "Every 3 days", "As needed",
 ];
+
+/* Four covers everything in the reference library. The field takes a custom
+   value for the rest, and the server caps it at 12. */
+const PER_DAY_OPTIONS = ["1", "2", "3", "4"];
+
+/*
+  A first guess at doses per day, read off the reference library's frequency
+  prose. Only ever a DEFAULT for the field beside it, never the stored value.
+
+  The strings it reads are written for a human: "Twice daily", "2-3x daily",
+  "1-2x daily", "Once daily SubQ / 2x topical". A range has no single right
+  answer, so this takes the low end — under-counting leaves the user able to
+  log a dose the app did not expect, which the Today screen handles, while
+  over-counting invents a dose they never intended and shows them a miss for
+  it. Anything weekly, or anything it cannot read, is one.
+*/
+function dosesPerDayFromFrequency(frequency: string): number {
+  const text = frequency.toLowerCase();
+  if (!text.includes("dai") && !text.includes("day")) return 1;
+  if (text.includes("twice")) return 2;
+  if (text.includes("once")) return 1;
+  // Leading integer of "2-3x daily", "1-3x daily", "3x daily".
+  const n = Number(text.match(/(\d+)\s*(?:[-–]\s*\d+\s*)?x/)?.[1]);
+  return Number.isInteger(n) && n >= 1 && n <= 12 ? n : 1;
+}
 /*
   A fortnight per row, not the four weeks the home screen draws.
 
@@ -54,6 +77,13 @@ const FREQUENCY_OPTIONS = [
   wider than a phone. Fourteen days is also the honest window for "am I
   actually taking this": far enough back to show a pattern, near enough that
   it is about now.
+*/
+/*
+  Only the cycle bar is measured from this now; the fourteen-day lane it
+  was named for is gone. It stays as the bar width because a phase bar
+  that stretches the full column reads as a progress bar for the row
+  itself rather than for the cycle, and this is a width already known to
+  sit well in this layout.
 */
 const LANE_DAYS = 14;
 
@@ -66,13 +96,8 @@ export function StackScreen() {
   // Every log, once, rather than one request per row.
   const { data: allLogs } = useInjectionLogs();
 
-  const cellsByItem = useMemo(() => {
-    const { lanes } = buildMatrix(items ?? [], allLogs ?? [], LANE_DAYS);
-    return new Map(lanes.map((lane) => [lane.id, lane.cells]));
-  }, [items, allLogs]);
   const [addOpen, setAddOpen] = useState(false);
   const [learnOpen, setLearnOpen] = useState(false);
-  const [injectFor, setInjectFor] = useState<{ id: string; route: string | null } | null>(null);
   // A failed dose log has to say so somewhere on this screen; the sheet it
   // happened in is already gone by the time the request comes back.
   const [logError, setLogError] = useState<string | null>(null);
@@ -125,6 +150,39 @@ export function StackScreen() {
           </View>
         </View>
 
+        {/*
+          THE SCHEDULE LIVES HERE NOW.
+
+          It had a tab of its own, holding a calendar and a three-week
+          matrix. Neither filled a screen, and the split forced a tab
+          change to answer the obvious follow-up to any item in the stack:
+          when is this one due. What you are taking and when you take it
+          are one subject, so they are now one screen, and the tab bar is
+          four entries instead of five.
+
+          The three-week matrix is gone, and so is the fourteen-day lane
+          that used to sit under every row. When the matrix was removed the
+          lanes were the reason it was safe to lose; the lanes then went
+          too, so to be accurate: per-item history now lives ONLY in the
+          calendar above, where a day is a date you can tap rather than an
+          unlabelled cell you have to count along to identify. That is a
+          real trade -- you can no longer see one peptide's rhythm as a
+          continuous strip -- taken because three overlapping views of the
+          same adherence data was the thing making this screen unreadable.
+
+          ProtocolMatrix went with them: the onboarding slide that was its
+          last caller now draws the calendar instead, because a slide
+          advertising a screen the app had deleted was the drift that file
+          exists to prevent.
+        */}
+        {(items?.length ?? 0) > 0 && (
+          <TourTarget id="stack-calendar">
+            <Panel pad={space.lg}>
+              <MonthCalendar items={items ?? []} logs={allLogs ?? []} />
+            </Panel>
+          </TourTarget>
+        )}
+
         {(isLoading || isError || items?.length === 0) && (
           <Panel pad={space.lg}>
             <AsyncBlock
@@ -148,8 +206,6 @@ export function StackScreen() {
                 key={item.id}
                 item={item}
                 first={i === 0}
-                cells={cellsByItem.get(item.id)}
-                onLog={() => setInjectFor({ id: item.id, route: item.route })}
                 onOpen={() => setDetailFor(item)}
               />
             ))}
@@ -178,25 +234,35 @@ export function StackScreen() {
         </PhoneModalFrame>
       </Modal>
 
-      {injectFor && (
-        <InjectionLogger
-          stackItemId={injectFor.id}
-          route={injectFor.route}
-          onClose={() => setInjectFor(null)}
-          onError={setLogError}
-        />
-      )}
     </View>
   );
 }
 
+/*
+  The button shows what you are about to pick up.
+
+  "Log" was the same five letters on every row, so the control carried no
+  information at all -- you had to read the route in the line beside it to
+  know whether this was an injection or a capsule. The object does that
+  instantly and without language, and it is the same object in your hand.
+
+  Routing goes through getRouteKey rather than matching the route string
+  here, because that function already holds the awkward cases -- "SubQ
+  injection", "SubQ or IM", a missing route -- and two places deciding what
+  counts as oral is how they end up disagreeing.
+*/
+function RouteMark({ route }: { route: string | null | undefined }) {
+  const key = getRouteKey(route);
+  if (key === "Oral") return <PillBottleIcon size={25} color={colors.signalInk} />;
+  if (key === "Nasal spray") return <NasalSprayIcon size={25} color={colors.signalInk} />;
+  return <VialSyringeIcon size={25} color={colors.signalInk} />;
+}
+
 function StackItemRow({
-  item, first, cells, onLog, onOpen,
+  item, first, onOpen,
 }: {
   item: StackItem;
   first: boolean;
-  cells?: CellState[];
-  onLog: () => void;
   onOpen: () => void;
 }) {
   const cycle = cycleState(item.startedAt, item.cycleOnDays, item.cycleOffDays);
@@ -223,21 +289,33 @@ function StackItemRow({
         style={({ pressed }) => ({ flex: 1, minHeight: 44, justifyContent: "center", opacity: pressed ? 0.72 : 1 })}
       >
         <Text style={type.headingSm}>{item.peptideName}</Text>
-        <Text style={[type.meta, { marginTop: 2 }]}>
+        {/*
+          AMOUNT, THEN SCHEDULE -- two tiers, not one run-on line.
+
+          "1 mg · Once weekly · SubQ" gave three unrelated facts identical
+          weight and the same separator, so the row had no entry point: to
+          find any one of them you read all three. They are not equal. The
+          amount is the number you check, and how often and by what route
+          are the standing arrangement behind it, which you already know
+          and only reread when something looks wrong.
+
+          So the dose sits on its own line at numeral weight, scannable
+          straight down the column, and the arrangement sits quietly under
+          it. The screen reader still gets the dose spoken properly rather
+          than as digits and a unit glued together.
+        */}
+        <Text style={{ marginTop: 3 }} accessibilityLabel={speakDose(item.dose, item.unit)}>
+          <Text style={{ fontFamily: font.numeralMedium, fontSize: 17, color: colors.ink }}>
+            {doseParts(item.dose, item.unit).value}
+          </Text>
+          <Text style={{ fontFamily: font.regular, fontSize: 13, color: colors.ink3 }}>
+            {" " + doseParts(item.dose, item.unit).unit}
+          </Text>
+        </Text>
+        <Text style={[type.metaSm, { marginTop: 1 }]} numberOfLines={1}>
           {item.frequency}
           {item.route ? ` · ${item.route}` : ""}
         </Text>
-        {/*
-          The two things the row couldn't say before: whether this is actually
-          being taken, and where it sits in its cycle. Both are stacked to the
-          same width so the row reads as one block rather than two widgets.
-        */}
-        {cells && (
-          <View style={{ marginTop: 7 }}>
-            <ItemLane cells={cells} days={LANE_DAYS} />
-          </View>
-        )}
-
         {cycling && (
           <View style={{ marginTop: 6 }}>
             <CyclePhaseBar
@@ -267,72 +345,28 @@ function StackItemRow({
         )}
       </Pressable>
 
-      <Text style={type.statSm} accessibilityLabel={speakDose(item.dose, item.unit)}>
-        {doseParts(item.dose, item.unit).value}
-        <Text style={type.unit}> {doseParts(item.dose, item.unit).unit}</Text>
-      </Text>
+      {/*
+        A mark, not a button.
 
-      <Pressable
-        onPress={onLog}
-        accessibilityRole="button"
-        accessibilityLabel={`Log ${item.peptideName}`}
-        style={({ pressed }) => ({
-          minHeight: 44,
-          minWidth: 62,
-          alignItems: "center",
-          justifyContent: "center",
-          paddingHorizontal: 12,
-          borderWidth: 1,
-          borderColor: colors.signalDim,
-          backgroundColor: colors.signalFaint,
-          borderRadius: radii.md,
-          opacity: pressed ? 0.7 : 1,
-        })}
+        This was a Log control, which made the stack a second place to
+        record a dose -- and the two places disagreed about what logging
+        even is. The body diagram asks where it went and writes that down;
+        this button wrote a dose with no site at all, so which screen you
+        happened to use decided whether your rotation data existed. One
+        door, on the diagram.
+
+        Hidden from screen readers on purpose: the route is already stated
+        in words on the line beside it, so announcing it again as an image
+        would just read the same fact twice.
+      */}
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={{ width: 44, alignItems: "center", justifyContent: "center" }}
       >
-        <Text style={{ fontFamily: font.bold, fontSize: 13, color: colors.signalInk, letterSpacing: 0.3 }}>Log</Text>
-      </Pressable>
+        <RouteMark route={item.route} />
+      </View>
     </View>
-  );
-}
-
-function InjectionLogger({
-  stackItemId,
-  route,
-  onClose,
-  onError,
-}: {
-  stackItemId: string;
-  route: string | null;
-  onClose: () => void;
-  onError: (message: string) => void;
-}) {
-  const { data: logs } = useInjectionLogs(stackItemId);
-  const logInjection = useLogInjection();
-  const history = siteHistory(logs ?? []).reverse();
-
-  return (
-    <InjectionSitePicker
-      visible
-      route={route}
-      history={history}
-      onClose={onClose}
-      onConfirm={(site) => {
-        // site is null for oral and nasal routes — there is nowhere to pin,
-        // but the dose still happened, so it still gets logged.
-        //
-        // A failure here used to be completely invisible: the sheet closed
-        // either way and the row simply never flipped to Logged, so the user
-        // walked away believing a dose was recorded that wasn't. In a
-        // medication tracker that is the worst thing this codebase could do,
-        // and the Today tab already handled it correctly — this is the same
-        // treatment, not a new one.
-        logInjection.mutate(
-          { stackItemId, site },
-          { onError: () => onError("Couldn't log that dose. Check your connection and try again.") },
-        );
-        onClose();
-      }}
-    />
   );
 }
 
@@ -352,6 +386,7 @@ function StackItemFormModal({ item, onClose }: { item?: StackItem; onClose: () =
   const [dose, setDose] = useState(item ? String(item.dose) : "");
   const [unit, setUnit] = useState(item?.unit ?? "mcg");
   const [frequency, setFrequency] = useState(item?.frequency ?? "");
+  const [perDay, setPerDay] = useState(String(item?.dosesPerDay ?? 1));
   const [route, setRoute] = useState(item?.route ?? "");
   const [days, setDays] = useState<number[]>(item?.scheduleDays ?? []);
   const [cycleLabel, setCycleLabel] = useState(
@@ -392,6 +427,7 @@ function StackItemFormModal({ item, onClose }: { item?: StackItem; onClose: () =
     const ref = PEPTIDE_REFERENCE[name];
     if (ref) {
       setFrequency(ref.frequency);
+      setPerDay(String(dosesPerDayFromFrequency(ref.frequency)));
       setRoute(ref.primaryRoute);
       setDays(ref.typicalScheduleDays);
     }
@@ -403,6 +439,10 @@ function StackItemFormModal({ item, onClose }: { item?: StackItem; onClose: () =
     if (!peptideName.trim()) return setError("Pick or enter a peptide name.");
     if (!dose || !doseNum) return setError("Pick or enter a dose.");
     if (!frequency.trim()) return setError("Pick or enter a frequency.");
+    const perDayNum = Number(perDay);
+    if (!Number.isInteger(perDayNum) || perDayNum < 1 || perDayNum > 12) {
+      return setError("Doses per day must be a whole number from 1 to 12.");
+    }
     const cycle = resolveCycle();
     if (isCustomCycle && (cycle.onDays === null || cycle.offDays === null)) {
       return setError("Enter both weeks on and weeks off, or pick a preset cycle.");
@@ -413,6 +453,7 @@ function StackItemFormModal({ item, onClose }: { item?: StackItem; onClose: () =
       dose: doseNum,
       unit,
       frequency: frequency.trim(),
+      dosesPerDay: perDayNum,
       scheduleDays: days,
       route: route.trim() || null,
       cycleOnDays: cycle.onDays,
@@ -486,7 +527,17 @@ function StackItemFormModal({ item, onClose }: { item?: StackItem; onClose: () =
           </View>
         </View>
 
-        <View style={{ marginTop: 16 }}>
+        {/*
+          Frequency and doses-per-day sit on one row because they are two
+          halves of the same answer. Frequency is the free text the user
+          recognises ("2-3x daily"); the number beside it is what the app
+          counts against, and it has to be asked for separately because that
+          string is editable prose with ranges in it and cannot be parsed
+          reliably. Picking a known peptide pre-fills the number from the
+          reference, so most people never touch it.
+        */}
+        <View style={{ flexDirection: "row", gap: 12, marginTop: 16 }}>
+          <View style={{ flex: 1.8 }}>
           <Select
             label="Frequency"
             options={FREQUENCY_OPTIONS}
@@ -495,6 +546,18 @@ function StackItemFormModal({ item, onClose }: { item?: StackItem; onClose: () =
             placeholder="How often"
             customPlaceholder="Enter a frequency"
           />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Select
+              label="Per day"
+              options={PER_DAY_OPTIONS}
+              value={perDay}
+              onChange={setPerDay}
+              placeholder="1"
+              customPlaceholder="Doses per day"
+              keyboardType="numeric"
+            />
+          </View>
         </View>
 
         <View style={{ marginTop: 16 }}>

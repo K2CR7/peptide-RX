@@ -1,37 +1,39 @@
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { TodayHero } from "../components/TodayHero";
-import { ChevronRight, GearIcon, MarkLogged, SparkIcon } from "../components/icons";
+import { BodyToday, type PendingDose } from "../components/BodyToday";
+import { GearIcon, SparkIcon } from "../components/icons";
 import { AssistantSheet } from "../components/AssistantSheet";
 import { SettingsSheet } from "../components/SettingsSheet";
-import { StreakCard } from "../components/StreakCard";
+import { StreakHeader } from "../components/StreakCard";
 import { InjectionSitePicker } from "../components/InjectionSitePicker";
-import { getNextSite, getRouteKey, siteHistory, siteLabel } from "../lib/injectionSites";
-import { doseParts, speakDose } from "../lib/dose";
-import { ProtocolMatrix } from "../components/ProtocolMatrix";
-import { buildMatrix } from "../lib/lanes";
-import { type StackItem, useAppOpens, useInjectionLogs, useLogInjection, useStackItems } from "../lib/queries";
+import { doseSlotsForDay } from "../lib/doses";
+import {
+  type InjectionSite,
+  ROUTE_SITES,
+  canonSite,
+  daysSinceBySite,
+  getNextSite,
+  getRouteKey,
+  rotationHistory,
+} from "../lib/injectionSites";
+import {
+  type StackItem,
+  useAppOpens,
+  useInjectionLogs,
+  useLogInjection,
+  useStackItems,
+} from "../lib/queries";
 import { type CycleState, cycleState, describeCycle, describeRemaining } from "../lib/cycle";
 import { computeAdherence } from "../lib/adherence";
 import { computeStreak } from "../lib/streak";
 import { todayDow } from "../lib/schedule";
-import { useAuthStore } from "../store/authStore";
-import { AsyncBlock, ErrorText, Panel, SectionLabel } from "../components/primitives";
+import { AsyncBlock, ErrorText, Panel } from "../components/primitives";
 import { TourTarget } from "../components/tour";
-import { colors, font, panel, radii, space, type } from "../theme";
+import { colors, radii, space, type } from "../theme";
 
 function isSameDay(a: Date, b: Date): boolean {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-}
-
-function relativeDay(iso: string): string {
-  const then = new Date(iso);
-  const now = new Date();
-  if (isSameDay(then, now)) return "Today";
-  const days = Math.round((now.setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 86400000);
-  if (days === 1) return "Yesterday";
-  return `${days}d ago`;
 }
 
 export function HomeScreen() {
@@ -40,7 +42,6 @@ export function HomeScreen() {
   const { data: allLogs } = useInjectionLogs();
   const logInjection = useLogInjection();
   const [logError, setLogError] = useState<string | null>(null);
-  const user = useAuthStore((s) => s.user);
   const [injectFor, setInjectFor] = useState<{ id: string; route: string | null } | null>(null);
   const [askOpen, setAskOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -62,28 +63,25 @@ export function HomeScreen() {
     [cycles],
   );
 
-  const dueToday = useMemo(
-    () => (items ?? []).filter((i) => i.scheduleDays.includes(today) && !offIds.has(i.id)),
-    [items, today, offIds],
-  );
-
   const restingToday = useMemo(
     () => (items ?? []).filter((i) => i.scheduleDays.includes(today) && offIds.has(i.id)),
     [items, today, offIds],
   );
 
-  const loggedTodayIds = useMemo(() => {
-    const now = new Date();
-    const ids = new Set<string>();
-    (allLogs ?? []).forEach((log) => {
-      if (isSameDay(new Date(log.takenAt), now)) ids.add(log.stackItemId);
-    });
-    return ids;
-  }, [allLogs]);
+  /*
+    Today, one entry per expected DOSE.
 
-  const doneCount = dueToday.filter((i) => loggedTodayIds.has(i.id)).length;
-  const progress = dueToday.length > 0 ? doneCount / dueToday.length : 0;
-  const allDone = dueToday.length > 0 && doneCount === dueToday.length;
+    This was a Set of item ids and a count of items, which is why an item
+    running twice a day could not be logged twice: the first log put its id
+    in the set, the row went disabled, and the second dose had nowhere to go.
+    See lib/doses.ts.
+  */
+  const slots = useMemo(() => doseSlotsForDay(items ?? [], allLogs ?? []), [items, allLogs]);
+
+  const doneCount = slots.filter((s) => s.log !== null).length;
+
+  /** Outstanding doses, in schedule order, for the list and the hero. */
+  const openSlots = useMemo(() => slots.filter((s) => s.log === null), [slots]);
 
   const dayCount = useMemo(() => {
     if (!items || items.length === 0) return 1;
@@ -91,21 +89,133 @@ export function HomeScreen() {
     return Math.max(1, Math.floor((Date.now() - earliest) / (24 * 3600 * 1000)) + 1);
   }, [items]);
 
-  // Rotation is the product's core differentiator, so the readout carries it:
-  // where the last few injections landed, and which site is up next.
-  const rotation = useMemo(() => {
-    const injectable = (items ?? []).filter((i) => {
-      const key = getRouteKey(i.route);
-      return key !== "Oral" && key !== "Nasal spray";
+  /*
+    ONE FIGURE, EVERY PEPTIDE, COLOUR CODED BY WHAT THE PLACE TAKES.
+
+    This has now been three designs, and the first two were both wrong in
+    the same direction. It began by picking a single route for the whole
+    body -- the first item in the stack, which the API returns newest
+    first, so the diagram silently belonged to whichever peptide you added
+    last and the others simply vanished. Then it became a switcher: one
+    peptide at a time, by name. That was honest but it made you tap to
+    answer a question the drawing should answer at a glance, and three
+    buttons above a body is three buttons of furniture.
+
+    The objection to drawing everything at once was that a pale dot means
+    "somewhere this dose can go", and across two routes half of them are
+    not. That objection is about an UNLABELLED dot. Give the mark a colour
+    and a shape that say which route the place takes, and the figure can
+    carry the whole stack without lying: a square is muscle, a circle is
+    subcutaneous, a diamond takes either.
+
+    COLOUR IS NEVER THE ONLY CHANNEL. Measured on this palette, the teal
+    and the amber are far enough apart to pass, but a greyscale screenshot
+    or a red-green reader is still a real case, so every class differs in
+    SHAPE as well. The colour is what you read at arm's length; the shape
+    is what makes it survive.
+  */
+  const body = useMemo(() => {
+    const keys = [...new Set((items ?? []).map((i) => getRouteKey(i.route)))];
+    if (keys.length === 0) return null;
+
+    /*
+      The union, deduped by id. A site two peptides share is one place on
+      one body and must draw once -- the thigh is in both the SubQ and the
+      IM list, and drawing it twice would put two marks on one spot and
+      double it in the legend.
+    */
+    const byId = new Map<string, InjectionSite>();
+    keys.forEach((k) => ROUTE_SITES[k].forEach((site) => byId.set(site.id, site)));
+    const sites = [...byId.values()];
+    if (sites.length === 0) return null;
+
+    /*
+      One recommendation per peptide that still owes a dose, each against
+      its OWN route. Rotation history is read across every peptide -- see
+      rotationHistory in lib/injectionSites.ts, tissue does not care which
+      vial it came from -- but the shortlist it picks from is that
+      peptide's own set, so an IM dose is never sent to the abdomen.
+    */
+    const seen = new Set<string>();
+    const nexts: { stackItemId: string; name: string; site: InjectionSite }[] = [];
+    openSlots.forEach((slot) => {
+      if (seen.has(slot.item.id)) return;
+      seen.add(slot.item.id);
+      const key = getRouteKey(slot.item.route);
+      const site = getNextSite(key, rotationHistory(allLogs ?? [], key));
+      /* Carried by ID, not by name. The row the user taps in the list
+         under the figure has to match its own recommendation, and two
+         vials of the same peptide would collide on the name. */
+      if (site) nexts.push({ stackItemId: slot.item.id, name: slot.item.peptideName, site });
     });
-    if (injectable.length === 0) return null;
-    const routeKey = getRouteKey(injectable[0].route);
-    const injectableIds = new Set(injectable.map((i) => i.id));
-    const logs = (allLogs ?? []).filter((l) => injectableIds.has(l.stackItemId));
-    const recent = [...logs].sort((a, b) => new Date(b.takenAt).getTime() - new Date(a.takenAt).getTime());
-    const next = getNextSite(routeKey, siteHistory([...recent].reverse()));
-    return { next, recent: recent.slice(0, 3) };
-  }, [items, allLogs]);
+
+    /*
+      Today only. The figure could carry the week, which is the better
+      rotation picture in the abstract and is also exactly what the Week
+      tab draws; on this screen the question is what happened today.
+
+      Read through canonSite, so a dose stored under a retired site id
+      still lands on the mark that replaced it.
+    */
+    const drawable = new Set(sites.map((x) => x.id));
+    const now = new Date();
+    const usedToday: Record<string, number> = {};
+    const loggedBy: Record<string, string[]> = {};
+    const nameOf = new Map((items ?? []).map((it) => [it.id, it.peptideName]));
+    (allLogs ?? []).forEach((log) => {
+      if (!log.site) return;
+      const at = canonSite(log.site);
+      if (!drawable.has(at)) return;
+      if (!isSameDay(new Date(log.takenAt), now)) return;
+      usedToday[at] = (usedToday[at] ?? 0) + 1;
+      const name = nameOf.get(log.stackItemId);
+      if (!name) return;
+      const bucket = loggedBy[at] ?? (loggedBy[at] = []);
+      if (!bucket.includes(name)) bucket.push(name);
+    });
+
+    return {
+      sites,
+      nexts,
+      usedToday,
+      loggedBy,
+      daysSince: daysSinceBySite(allLogs ?? []),
+    };
+  }, [items, allLogs, openSlots]);
+
+  /*
+    Outstanding doses, one entry per item, for the buttons in the figure's
+    confirm bar. Deduped because three outstanding doses of one peptide is
+    one button, not three — the bar logs one dose per press and the count
+    line above it is what says how many are left.
+  */
+  const pending = useMemo(() => {
+    const seen = new Set<string>();
+    const out: PendingDose[] = [];
+    openSlots.forEach((s) => {
+      if (seen.has(s.item.id)) return;
+      seen.add(s.item.id);
+      out.push({
+        stackItemId: s.item.id,
+        name: s.item.peptideName,
+        routeKey: getRouteKey(s.item.route),
+      });
+    });
+    return out;
+  }, [openSlots]);
+
+  /*
+    One writer for both paths into the log, so the body figure and the picker
+    cannot drift on error handling. A failure used to be invisible on the
+    picker path: the sheet closed either way and the row just never flipped.
+  */
+  function logDose(stackItemId: string, site: string | null) {
+    setLogError(null);
+    logInjection.mutate(
+      { stackItemId, site },
+      { onError: () => setLogError("Couldn't log that dose. Check your connection and try again.") },
+    );
+  }
 
   // Opening the app is what a rest day is counted from, so this fires on
   // mount and seeds the streak.
@@ -114,15 +224,6 @@ export function HomeScreen() {
   const streak = useMemo(
     () => computeStreak(items ?? [], allLogs ?? [], openDays ?? []),
     [items, allLogs, openDays],
-  );
-
-  const matrix = useMemo(
-    // Three weeks, not four. The window is set by how big a cell can be
-    // and still be a cell: 28 columns across a phone is 10px each, which
-    // renders as a texture rather than as marks you can count. See the
-    // geometry note in ProtocolMatrix.
-    () => buildMatrix(items ?? [], allLogs ?? [], 21),
-    [items, allLogs],
   );
 
   const adherence = useMemo(
@@ -135,7 +236,7 @@ export function HomeScreen() {
   // same numbers the user is looking at instead of re-deriving date math.
   const assistantContext = useMemo(() => {
     const lines: string[] = [
-      `Today: ${doneCount} of ${dueToday.length} due doses logged.`,
+      `Today: ${doneCount} of ${slots.length} due doses logged.`,
     ];
     if (adherence.pct !== null) {
       lines.push(
@@ -152,310 +253,202 @@ export function HomeScreen() {
         `Resting today (off cycle): ${restingToday.map((i) => i.peptideName).join(", ")}.`,
       );
     }
-    if (rotation?.next) {
-      lines.push(`Next injection site in rotation: ${rotation.next.label}.`);
-    }
+    body?.nexts.forEach((n) => {
+      lines.push(`Next injection site for ${n.name}: ${n.site.label}.`);
+    });
     return lines.join("\n");
-  }, [doneCount, dueToday, adherence, cycles, restingToday, rotation]);
+  }, [doneCount, slots, adherence, cycles, restingToday, body]);
 
   const assistantSuggestions = useMemo(() => {
     const out: string[] = [];
     if (adherence.pct !== null) out.push(`Why is my adherence ${adherence.pct}%?`);
     if (cycles.length > 0) out.push(`When does my ${cycles[0].item.peptideName} cycle end?`);
-    if (rotation?.next) out.push("Which site should I use next, and why that one?");
+    if ((body?.nexts.length ?? 0) > 0)
+      out.push("Which site should I use next, and why that one?");
     out.push("What does the rest of my week look like?");
     return out;
-  }, [adherence, cycles, rotation]);
+  }, [adherence, cycles, body]);
 
-  const dateStamp = new Date().toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: insets.top + 20, paddingBottom: 32, gap: 20 }}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
-          <View style={{ flex: 1 }}>
-            <Text style={type.title}>Today</Text>
-            <Text style={[type.meta, { marginTop: 4 }]}>{dateStamp} · Day {dayCount}</Text>
-          </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-            {/* Quiet, bordered only — settings should never compete with the
-                assistant, which is the one thing up here worth reaching for. */}
-            <Pressable
-              onPress={() => setSettingsOpen(true)}
-              accessibilityRole="button"
-              accessibilityLabel="Settings"
-              style={({ pressed }) => ({
-                width: 44,
-                height: 44,
-                borderRadius: radii.md,
-                borderWidth: 1,
-                borderColor: colors.edge,
-                alignItems: "center",
-                justifyContent: "center",
-                opacity: pressed ? 0.7 : 1,
-              })}
-            >
-              <GearIcon size={19} color={colors.ink2} />
-            </Pressable>
-            <Pressable
-              onPress={() => setAskOpen(true)}
-              accessibilityRole="button"
-              accessibilityLabel="Ask about your data"
-              style={({ pressed }) => ({
-                width: 44,
-                height: 44,
-                borderRadius: radii.md,
-                borderWidth: 1,
-                borderColor: colors.signalDim,
-                backgroundColor: colors.signalFaint,
-                alignItems: "center",
-                justifyContent: "center",
-                opacity: pressed ? 0.7 : 1,
-              })}
-            >
-              <SparkIcon size={20} color={colors.signalInk} />
-            </Pressable>
-          </View>
-        </View>
-
-        <TourTarget id="today-ring">
-          <TodayHero
-            done={doneCount}
-            due={dueToday.length}
-            dueNames={dueToday.filter((i) => !loggedTodayIds.has(i.id)).map((i) => i.peptideName)}
-            restingToday={restingToday.length > 0}
-          />
-        </TourTarget>
-
+      <ScrollView
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingTop: insets.top + 12,
+          paddingBottom: 20,
+          gap: space.md,
+          /* The body is given the rest of the page, so the content has to be
+             allowed to grow to the full height of the scroller. Without this
+             a flex child inside a ScrollView measures against its content
+             and the figure collapses to its minimum. */
+          flexGrow: 1,
+        }}
+      >
         {/*
-          In a panel, like everything else that holds data.
+          The strip.
 
-          This sat directly on the page ground on the theory that occupying
-          the ground made it the heaviest thing on screen. It did the
-          opposite: with no edge to sit inside, three rows of small outlined
-          cells read as texture drifting under the header rather than as a
-          chart. Weight comes from containment and cell size, not from the
-          absence of a border.
+          Everything that was a column of headings down the top of this screen
+          is now one 44pt row: the run of days, the day count, and the two
+          things you can open from here. What it buys is the whole rest of the
+          page for the body, which is the only thing on this tab that another
+          tracker does not have.
+
+          The streak keeps its turn-over and its personal best; it is the same
+          component at its compact size, not a second copy of the number.
         */}
-        {matrix.lanes.length > 0 && (
+        {/*
+          The strip is a HEADER, and now looks like one.
+
+          Floating the streak and two buttons loose above the figure left
+          them reading as three objects on the same canvas as the body --
+          they looked dropped there rather than placed. A header is a
+          different surface from the thing it heads, so this one runs the
+          full width of the screen, past the page gutter on both sides, and
+          closes with a hairline. The rule is doing all the work: it gives
+          the dot field a top edge to sit under instead of running up into
+          the controls.
+        */}
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: space.sm,
+            marginHorizontal: -20,
+            paddingHorizontal: 20,
+            paddingBottom: space.sm,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.hairline,
+          }}
+        >
+          {(items?.length ?? 0) > 0 ? (
+            <StreakHeader
+              streak={streak}
+              settled={allLogs !== undefined && openDays !== undefined}
+              compact
+              trailing={`Day ${dayCount}`}
+            />
+          ) : (
+            <Text style={type.title}>Today</Text>
+          )}
+
+          <View style={{ flex: 1 }} />
+
+          {/* Quiet, bordered only — settings should never compete with the
+              assistant, which is the one thing up here worth reaching for. */}
+          <Pressable
+            onPress={() => setSettingsOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Settings"
+            style={({ pressed }) => ({
+              width: 44,
+              height: 44,
+              borderRadius: radii.md,
+              borderWidth: 1,
+              borderColor: colors.edge,
+              alignItems: "center",
+              justifyContent: "center",
+              opacity: pressed ? 0.7 : 1,
+            })}
+          >
+            <GearIcon size={19} color={colors.ink2} />
+          </Pressable>
+          <Pressable
+            onPress={() => setAskOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Ask about your data"
+            style={({ pressed }) => ({
+              width: 44,
+              height: 44,
+              borderRadius: radii.md,
+              borderWidth: 1,
+              borderColor: colors.signalDim,
+              backgroundColor: colors.signalFaint,
+              alignItems: "center",
+              justifyContent: "center",
+              opacity: pressed ? 0.7 : 1,
+            })}
+          >
+            <SparkIcon size={20} color={colors.signalInk} />
+          </Pressable>
+        </View>
+        {body ? (
+          <TourTarget id="today-body" style={{ flex: 1 }}>
+            {/*
+              No panel around this one. Every other block on Today is a
+              white card on the page ground, and wrapping the body in one
+              too made the hero read as one more note pinned to the
+              screen -- a bordered rectangle you look AT. It is the
+              subject of the tab, so it sits on the page itself and the
+              ground runs straight through it. The header reads as a
+              section heading now, the same as Due today below it.
+            */}
+            <BodyToday
+              sites={body.sites}
+              usedToday={body.usedToday}
+              loggedBy={body.loggedBy}
+              daysSince={body.daysSince}
+              nexts={body.nexts}
+              done={doneCount}
+              due={slots.length}
+              pending={pending}
+              onLog={logDose}
+              /* The accessibility path out of the diagram, and the way to
+                 override the recommendation. It opens on the first
+                 outstanding dose; the rows below are how you reach a
+                 specific one. */
+              onOpenList={() =>
+                pending.length > 0 &&
+                setInjectFor({
+                  id: pending[0].stackItemId,
+                  route: items?.find((i) => i.id === pending[0].stackItemId)?.route ?? null,
+                })
+              }
+            />
+          </TourTarget>
+        ) : (
+          /*
+            The only thing that can stand in for the body: there is no dose
+            list under it any more, so when there is nothing to draw this has
+            to carry the loading, the error and the empty case by itself.
+            "Nothing due today" is a claim about the data, so it waits for the
+            data rather than being the default.
+          */
           <Panel pad={space.lg}>
-            <ProtocolMatrix matrix={matrix} />
+            <AsyncBlock
+              loading={isLoading}
+              error={isError}
+              isEmpty={(items?.length ?? 0) === 0}
+              emptyText="Nothing on your stack yet. Add your first peptide in Stack."
+              onRetry={refetch}
+            >
+              <View />
+            </AsyncBlock>
           </Panel>
         )}
 
-        <View style={{ gap: space.md }}>
-          <SectionLabel>Due today</SectionLabel>
+        {/*
+          A failed write has to be visible on the screen the write happened
+          on, and tapping a site on the figure is now the only way to make
+          one from here.
+        */}
+        <ErrorText>{logError}</ErrorText>
 
-          {/* "Nothing due today" is a claim about the data, so it must wait for
-              the data. Previously this read only `data`, which meant an offline
-              user with a full stack was told their stack was empty. */}
-          {(isLoading || isError || dueToday.length === 0) && (
-            <Panel pad={space.lg}>
-              <AsyncBlock
-                loading={isLoading}
-                error={isError}
-                isEmpty={dueToday.length === 0}
-                emptyText="Nothing due today. Add items in Stack."
-                onRetry={refetch}
-              >
-                <View />
-              </AsyncBlock>
-            </Panel>
-          )}
+        {/*
+          WHAT USED TO BE BELOW THIS POINT: the Due Today rows and the Cycles
+          panel. Both are gone from this tab, not from the app -- Stack lists
+          every item with its dose and its ON/OFF phase, and Week draws the
+          schedule as a grid.
 
-          <ErrorText>{logError}</ErrorText>
-
-          <View style={{ gap: space.sm }}>
-            {dueToday.map((item) => {
-              const done = loggedTodayIds.has(item.id);
-              return (
-                <Pressable
-                  key={item.id}
-                  onPress={() => !done && setInjectFor({ id: item.id, route: item.route })}
-                  disabled={done}
-                  accessibilityRole="button"
-                  accessibilityLabel={done ? `${item.peptideName} logged` : `Log ${item.peptideName}`}
-                  style={({ pressed }) => [
-                    panel,
-                    {
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 12,
-                      borderRadius: radii.lg,
-                      paddingVertical: 16,
-                      paddingLeft: 16,
-                      paddingRight: 12,
-                      minHeight: 64,
-                      backgroundColor: done ? colors.signalFaint : colors.panel,
-                      borderColor: done ? colors.signalDim : colors.hairline,
-                      opacity: pressed && !done ? 0.72 : 1,
-                    },
-                  ]}
-                >
-                  {done ? (
-                    <MarkLogged size={24} color={colors.signalInk} />
-                  ) : (
-                    <View
-                      style={{
-                        width: 24,
-                        height: 24,
-                        borderRadius: 12,
-                        borderWidth: 2,
-                        borderColor: colors.edge,
-                      }}
-                    />
-                  )}
-
-                  <View style={{ flex: 1 }}>
-                    <Text style={type.headingSm}>{item.peptideName}</Text>
-                    <Text style={[type.meta, { marginTop: 1 }]}>{item.frequency}</Text>
-                  </View>
-
-                  <Text
-                    style={{
-                      fontFamily: font.numeralMedium,
-                      fontSize: 17,
-                      color: done ? colors.signalInk : colors.ink2,
-                      letterSpacing: 0.3,
-                    }}
-                  >
-                    {doseParts(item.dose, item.unit).value}
-                    <Text style={type.unit}> {doseParts(item.dose, item.unit).unit}</Text>
-                  </Text>
-
-                  {done ? (
-                    <Text
-                      style={{
-                        fontFamily: font.semibold,
-                        fontSize: 11,
-                        color: colors.signalInk,
-                        letterSpacing: 1.2,
-                        textTransform: "uppercase",
-                        marginLeft: 8,
-                      }}
-                    >
-                      Logged
-                    </Text>
-                  ) : (
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 2,
-                        marginLeft: 8,
-                        paddingVertical: 8,
-                        paddingLeft: 12,
-                        paddingRight: 8,
-                        borderRadius: radii.md,
-                        borderWidth: 1,
-                        borderColor: colors.edge,
-                        backgroundColor: colors.signalFaint,
-                      }}
-                    >
-                      <Text style={{ fontFamily: font.bold, fontSize: 13, color: colors.signalInk, letterSpacing: 0.3 }}>
-                        Log
-                      </Text>
-                      <ChevronRight size={13} color={colors.signalInk} />
-                    </View>
-                  )}
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        {/* Days on protocol, in place of the old consistency percentage.
-            A percentage reports on the past; a run of days is something
-            you would rather not break. Same data, pointed forward. */}
-        {(items?.length ?? 0) > 0 && (
-          <StreakCard streak={streak} settled={allLogs !== undefined && openDays !== undefined} />
-        )}
-
-        {cycles.length > 0 && (
-          <View style={{ gap: 12 }}>
-            <Text style={type.label}>Cycles</Text>
-            <View style={[panel, { overflow: "hidden" }]}>
-              {cycles.map(({ item, cycle }, i) => {
-                const off = cycle.phase === "off";
-                const tone = off ? colors.amber : colors.signalInk;
-                return (
-                  <View
-                    key={item.id}
-                    style={{
-                      paddingVertical: 12,
-                      paddingHorizontal: 16,
-                      borderTopWidth: i === 0 ? 0 : 1,
-                      borderTopColor: colors.hairline,
-                    }}
-                  >
-                    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
-                      <Text style={type.headingSm}>{item.peptideName}</Text>
-                      <Text style={{ fontFamily: font.semibold, fontSize: 13, color: tone, letterSpacing: 0.4 }}>
-                        {off ? "OFF" : "ON"}
-                      </Text>
-                    </View>
-
-                    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", marginTop: 3 }}>
-                      <Text style={type.meta}>{describeCycle(cycle)}</Text>
-                      <Text style={type.meta}>{describeRemaining(cycle)}</Text>
-                    </View>
-
-                    <View
-                      style={{
-                        height: 4,
-                        borderRadius: 2,
-                        backgroundColor: colors.panelRaised,
-                        marginTop: 8,
-                        overflow: "hidden",
-                      }}
-                    >
-                      <View
-                        style={{
-                          width: `${Math.round(cycle.progress * 100)}%`,
-                          height: "100%",
-                          borderRadius: 2,
-                          backgroundColor: tone,
-                        }}
-                      />
-                    </View>
-                  </View>
-                );
-              })}
-            </View>
-
-            {restingToday.length > 0 && (
-              <Text style={type.meta}>
-                Resting today, not counted above: {restingToday.map((i) => i.peptideName).join(", ")}
-              </Text>
-            )}
-          </View>
-        )}
-
-        {rotation?.next && (
-          <View style={{ gap: 12 }}>
-            <Text style={type.label}>Site rotation</Text>
-            <View style={[panel, { padding: 16 }]}>
-              <Text style={type.meta}>Next site</Text>
-              <Text style={[type.heading, { color: colors.signalInk, marginTop: 3 }]}>
-                {rotation.next.label}
-              </Text>
-
-              {rotation.recent.length > 0 && (
-                <View style={{ marginTop: 16, borderTopWidth: 1, borderTopColor: colors.hairline, paddingTop: 12, gap: 8 }}>
-                  {rotation.recent.filter((l) => l.site).map((log) => (
-                    <View key={log.id} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
-                        <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: colors.ink3 }} />
-                        <Text style={type.bodySm}>{siteLabel(log.site!)}</Text>
-                      </View>
-                      <Text style={type.meta}>{relativeDay(log.takenAt)}</Text>
-                    </View>
-                  ))}
-                </View>
-              )}
-            </View>
-          </View>
-        )}
+          They went because the brief for this screen is that the body IS the
+          page. A dose row under the figure is a second, redundant control
+          for the thing the figure already does, and the only reason it was
+          safe to drop is that nothing is off-chart any more: oral pins to
+          the mouth and nasal to the nose, so every dose due today has a
+          place on the drawing to be tapped. `Choose from a list` is still
+          there as the screen-reader path and the way to override the
+          recommendation.
+        */}
       </ScrollView>
 
       <SettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
@@ -471,18 +464,14 @@ export function HomeScreen() {
         <InjectionSitePicker
           visible
           route={injectFor.route}
-          history={siteHistory((allLogs ?? []).filter((l) => l.stackItemId === injectFor.id)).reverse()}
+          history={rotationHistory(allLogs ?? [], getRouteKey(injectFor.route))}
           onClose={() => setInjectFor(null)}
           onConfirm={(site) => {
-            // site is null for oral and nasal routes — there is nowhere to pin,
-            // but the dose still happened, so it still gets logged.
-            // A failure used to be invisible: the sheet closed either way and
-            // the row just never flipped to Logged.
-            setLogError(null);
-            logInjection.mutate(
-              { stackItemId: injectFor.id, site },
-              { onError: () => setLogError("Couldn't log that dose. Check your connection and try again.") },
-            );
+            // An oral or nasal route returns its FIXED site id rather than
+            // null now, so the dose lands on the body diagram at the mouth
+            // or the nose instead of being recorded nowhere. null is still
+            // possible for a route with no site at all.
+            logDose(injectFor.id, site);
             setInjectFor(null);
           }}
         />

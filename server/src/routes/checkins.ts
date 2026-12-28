@@ -3,16 +3,32 @@ import { Router } from "express";
 import { z } from "zod";
 import { getSignedUploadUrl } from "../lib/r2.js";
 import { prisma } from "../lib/prisma.js";
+import { scopesFor, subjectFor } from "../lib/access.js";
 
 export const checkinsRouter = Router();
 
 checkinsRouter.get("/", async (req, res) => {
+  const userId = await subjectFor(req, "checkins");
+
+  /*
+    Photos are a scope of their own, and they arrive nested inside the
+    check-ins rather than from a route a provider could simply be refused.
+    So the include is conditional: someone granted check-ins but not photos
+    gets the numbers with the images absent, not an error.
+
+    The array is still present and empty rather than missing, so the client
+    renders "no photos" instead of breaking on an undefined field -- a
+    provider who was not given photos should see a record without them, not
+    a record that looks broken.
+  */
+  const scopes = await scopesFor(req.userId!, userId);
   const checkins = await prisma.checkin.findMany({
-    where: { userId: req.userId! },
-    include: { photos: true },
+    where: { userId },
+    include: { photos: scopes.photos },
     orderBy: { createdAt: "desc" },
   });
-  res.json(checkins);
+
+  res.json(scopes.photos ? checkins : checkins.map((c) => ({ ...c, photos: [] })));
 });
 
 // Client asks for a presigned URL, uploads the compressed photo directly to

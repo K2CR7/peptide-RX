@@ -29,25 +29,31 @@ import type { ReactElement } from "react";
 import { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { CareScreen } from "../screens/CareScreen";
 import { CheckinScreen } from "../screens/CheckinScreen";
 import { HomeScreen } from "../screens/HomeScreen";
+import { MessagesScreen } from "../screens/MessagesScreen";
 import { NutritionScreen } from "../screens/NutritionScreen";
-import { ScheduleScreen } from "../screens/ScheduleScreen";
+import { PatientsScreen } from "../screens/PatientsScreen";
 import { StackScreen } from "../screens/StackScreen";
-import { FuelIcon, RingIcon, TrendIcon, VialIcon, WeekIcon } from "../components/icons";
+import { CareIcon, ChatIcon, FuelIcon, PeopleIcon, RingIcon, TrendIcon, VialIcon } from "../components/icons";
+import { useAuthStore } from "../store/authStore";
 import { Animated, DUR, EASE, dur, useReduceMotion } from "../components/motion";
 import { colors, font, radii } from "../theme";
 
 const Tab = createBottomTabNavigator();
 
-// Five top-level sections is the iOS ceiling. Peptide reference is not a daily
-// destination, so it lives behind a control on Stack rather than taking a tab.
+// Five top-level sections is the iOS ceiling, and the patient bar is now at
+// it. Peptide reference is not a daily destination, so it lives behind a
+// control on Stack rather than taking the last slot.
 const ICONS: Record<string, (props: { color: string }) => ReactElement> = {
   Today: ({ color }) => <RingIcon size={21} color={color} />,
-  Week: ({ color }) => <WeekIcon size={21} color={color} />,
   Stack: ({ color }) => <VialIcon size={21} color={color} />,
   Progress: ({ color }) => <TrendIcon size={21} color={color} />,
   Fuel: ({ color }) => <FuelIcon size={21} color={color} />,
+  Care: ({ color }) => <CareIcon size={21} color={color} />,
+  Patients: ({ color }) => <PeopleIcon size={21} color={color} />,
+  Messages: ({ color }) => <ChatIcon size={21} color={color} />,
 };
 
 /** Constant. Animating width as well as position is two readings, not one. */
@@ -211,6 +217,24 @@ function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
 export function MainTabs() {
   const reduced = useReduceMotion();
 
+  /*
+    TWO APPS, ONE BUILD.
+
+    A provider account has no stack, no check-ins and no macros, so the
+    four patient tabs are four empty screens for them. Rendering a
+    different set of tabs is not a permission boundary and must never be
+    mistaken for one -- the server refuses an ungranted read on its own,
+    and every mutating route writes to req.userId and never reads the
+    patient parameter. A patient who somehow reached PatientsScreen would
+    see an empty list, not somebody's record.
+
+    Read from the store rather than passed in, because this is the only
+    place in the app that cares. `role` is optional on AuthUser: a client
+    holding a user object cached from before the field existed gets the
+    patient bar, which is what that account was.
+  */
+  const clinician = useAuthStore((s) => s.user?.role) === "CLINICIAN";
+
   return (
     <Tab.Navigator
       tabBar={(props) => <TabBar {...props} />}
@@ -247,11 +271,20 @@ export function MainTabs() {
         }),
       }}
     >
-      <Tab.Screen name="Today" component={HomeScreen} />
-      <Tab.Screen name="Week" component={ScheduleScreen} />
-      <Tab.Screen name="Stack" component={StackScreen} />
-      <Tab.Screen name="Progress" component={CheckinScreen} />
-      <Tab.Screen name="Fuel" component={NutritionScreen} />
+      {clinician ? (
+        <>
+          <Tab.Screen name="Patients" component={PatientsScreen} />
+          <Tab.Screen name="Messages" component={MessagesScreen} />
+        </>
+      ) : (
+        <>
+          <Tab.Screen name="Today" component={HomeScreen} />
+          <Tab.Screen name="Stack" component={StackScreen} />
+          <Tab.Screen name="Progress" component={CheckinScreen} />
+          <Tab.Screen name="Fuel" component={NutritionScreen} />
+          <Tab.Screen name="Care" component={CareScreen} />
+        </>
+      )}
     </Tab.Navigator>
   );
 }
