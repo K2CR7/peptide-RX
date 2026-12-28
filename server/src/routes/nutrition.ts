@@ -73,10 +73,12 @@ const logFields = {
   symptom: z.number().int().min(0).max(3).nullable().optional(),
 };
 
-const createLogSchema = z.object(logFields);
+/* Both strict: every field but `meal` is optional, so a misspelled one would
+   parse cleanly and the entry would save without it. */
+const createLogSchema = z.object(logFields).strict();
 /* Everything optional on an edit, but the title may not be blanked: an
    entry with no title is a row nobody can identify in a list. */
-const updateLogSchema = z.object({ ...logFields, meal: logFields.meal.optional() });
+const updateLogSchema = z.object({ ...logFields, meal: logFields.meal.optional() }).strict();
 
 /*
   READ, with an optional window.

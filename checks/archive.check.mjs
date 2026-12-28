@@ -29,7 +29,7 @@ const other = await call("/stack-items", { method: "POST", token: tok, body: {
 }});
 
 const logged = await call("/injection-logs", { method: "POST", token: tok, body: {
-  stackItemId: id, site: "ABDOMEN_LEFT_UPPER", dose: 5, unit: "mg",
+  stackItemId: id, site: "ABDOMEN_LEFT_UPPER",
 }});
 
 console.log("");
