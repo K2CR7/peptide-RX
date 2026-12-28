@@ -36,6 +36,7 @@ function serializeUser(user: {
   heightCm: number | null;
   dateOfBirth: Date | null;
   age: number | null;
+  confirmedAdultAt: Date | null;
   activityLevel: string | null;
   nutritionGoal: string | null;
   checkinCadence: string;
@@ -56,6 +57,7 @@ function serializeUser(user: {
     weightKg: user.weightKg,
     heightCm: user.heightCm,
     dateOfBirth: user.dateOfBirth ? user.dateOfBirth.toISOString() : null,
+    confirmedAdultAt: user.confirmedAdultAt ? user.confirmedAdultAt.toISOString() : null,
     age: user.dateOfBirth ? ageFromBirthDate(user.dateOfBirth) : user.age,
     activityLevel: user.activityLevel,
     nutritionGoal: user.nutritionGoal,
@@ -81,8 +83,24 @@ const updateProfileSchema = z.object({
   experience: z.enum(["BEGINNER", "INTERMEDIATE", "ADVANCED"]).optional(),
   weightKg: z.number().positive().optional(),
   heightCm: z.number().positive().optional(),
-  age: z.number().int().positive().optional(),
-  dateOfBirth: z.string().datetime().optional(),
+  /*
+    A DATE OF BIRTH IS NO LONGER ACCEPTED, and neither is a bare age.
+
+    The only thing this app ever derived from a birth date was whether the
+    age was at least 18 -- and the step that asked for it told the user it
+    was "Used for your calorie and macro targets", which stopped being true
+    when the calculator went and was a thin justification for a precise
+    identifier before that.
+
+    A full birth date is not a mild thing to hold next to health records.
+    HIPAA's Safe Harbor method lists birth date among the eighteen
+    identifiers that must come out before a record counts as de-identified,
+    and permits the year alone. This app hands records to clinicians, so the
+    less of that it carries, the less there is to leak.
+
+    What it needs is the answer to the question it was actually asking.
+  */
+  confirmedAdult: z.boolean().optional(),
   activityLevel: z.enum(["SEDENTARY", "LIGHT", "MODERATE", "ACTIVE", "VERY_ACTIVE"]).optional(),
   nutritionGoal: z.enum(["CUT", "MAINTAIN", "BULK"]).optional(),
   checkinCadence: z.enum(["DAILY", "WEEKLY", "BIWEEKLY", "MONTHLY"]).optional(),
@@ -91,11 +109,27 @@ const updateProfileSchema = z.object({
   // and the server stamps the time, so a client clock can't set it.
   onboarded: z.boolean().optional(),
   tourCompleted: z.boolean().optional(),
-  goals: z.array(z.string()).optional(),
+  /*
+    goals, usedPeptidesBefore and priorExperienceNote are no longer
+    accepted. Nothing in the app ever read them, so there was no purpose
+    for the collection to be necessary to, and the onboarding steps that
+    asked are gone.
+
+    THE COLUMNS STAY, and so does the one row that holds an answer:
+    dropping somebody's own data to tidy a schema is not a trade worth
+    making. They are still returned by /auth/me, so nothing that has data
+    loses sight of it; the app simply stops asking anybody new.
+  */
   medications: z.array(z.string()).optional(),
-  usedPeptidesBefore: z.boolean().optional(),
-  priorExperienceNote: z.string().optional(),
-});
+
+/*
+  STRICT, so a field this route no longer accepts comes back as a 400 rather
+  than being quietly stripped. Zod drops unknown keys by default, which meant
+  a client sending dateOfBirth got a cheerful 200 and a profile with no birth
+  date in it -- the same silence whether the field was removed on purpose or
+  the key was simply misspelled. An old build deserves to be told.
+*/
+}).strict();
 
 authRouter.patch("/me", requireAuth, async (req, res) => {
   const parsed = updateProfileSchema.safeParse(req.body);
@@ -105,17 +139,22 @@ authRouter.patch("/me", requireAuth, async (req, res) => {
   // The client reports completion as a boolean and the server stamps the
   // time, so a wrong device clock can't write a bogus date — and re-sending
   // `onboarded: true` can't quietly move the original timestamp.
-  const { onboarded, tourCompleted, dateOfBirth, ...rest } = parsed.data;
+  const { onboarded, tourCompleted, confirmedAdult, ...rest } = parsed.data;
   const existing = await prisma.user.findUnique({
     where: { id: req.userId! },
-    select: { onboardedAt: true, tourCompletedAt: true },
+    select: { onboardedAt: true, tourCompletedAt: true, confirmedAdultAt: true },
   });
 
   const user = await prisma.user.update({
     where: { id: req.userId! },
     data: {
       ...rest,
-      ...(dateOfBirth !== undefined ? { dateOfBirth: new Date(dateOfBirth) } : {}),
+      // Same shape as onboarded below: the client says that it happened and
+      // the server stamps when, so a wrong device clock cannot write a bogus
+      // date and re-confirming cannot move the original.
+      ...(confirmedAdult !== undefined
+        ? { confirmedAdultAt: confirmedAdult ? (existing?.confirmedAdultAt ?? new Date()) : null }
+        : {}),
       ...(onboarded !== undefined
         ? { onboardedAt: onboarded ? (existing?.onboardedAt ?? new Date()) : null }
         : {}),

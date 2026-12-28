@@ -17,7 +17,6 @@ import { View } from "react-native";
 import { MainTabs } from "../navigation/MainTabs";
 import { IntroScreen } from "./IntroScreen";
 import { OnboardingScreen } from "./OnboardingScreen";
-import { QuoteScreen } from "./QuoteScreen";
 import { TourProvider, type TourStop } from "../components/tour";
 import { useUpdateProfile } from "../lib/queries";
 import { useAuthStore } from "../store/authStore";
@@ -83,7 +82,32 @@ const STOPS: TourStop[] = [
   },
 ];
 
-type Phase = "intro" | "survey" | "quote" | "tour";
+/*
+  THE QUOTE SCREEN IS GONE.
+
+  It sat between the survey and the tour and its own header said its whole
+  job was "to mark a boundary: the questions are over, the app starts now".
+  A boundary is a transition, not a screen, and it was spending about two
+  seconds of staged animation plus a tap to say so.
+
+  What it showed was a borrowed proverb over a green wash. The only
+  randomised evidence for affirmations in a health app is for REPEATED
+  SELF-affirmation, where the participant writes about their own values four
+  times across a month; that trial reported a borderline effect (p=.04, and
+  its authors call it underpowered at n=127) and found NO reduction in
+  dropout at all. None of that transfers to one stranger's aphorism shown
+  once, before the user has logged anything.
+
+  It also fought the product. This app's whole claim is that it records and
+  does not advise, and it is most credible when it is mute. An inspirational
+  quote is the single clearest signal that a health app is a wellness
+  product rather than an instrument, and it is the fastest thing on the
+  screen for a sceptical reader to dismiss.
+
+  The transition it marked still happens. It is now what it always was: a
+  fade, which the Fade wrapper below already does.
+*/
+type Phase = "intro" | "survey" | "tour";
 
 export function FirstRun() {
   const user = useAuthStore((s) => s.user);
@@ -114,18 +138,11 @@ export function FirstRun() {
   if (phase === "survey") {
     return (
       <Fade style={{ flex: 1 }}>
-        <OnboardingScreen onDone={() => setPhase("quote")} />
+        <OnboardingScreen onDone={() => setPhase("tour")} />
       </Fade>
     );
   }
 
-  if (phase === "quote") {
-    return (
-      <Fade style={{ flex: 1 }}>
-        <QuoteScreen onContinue={() => setPhase("tour")} />
-      </Fade>
-    );
-  }
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>

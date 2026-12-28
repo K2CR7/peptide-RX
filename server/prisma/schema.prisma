@@ -102,6 +102,20 @@ model User {
   checkinCadence CheckinCadence @default(WEEKLY)
 
   onboardedAt     DateTime?
+
+  /// When the user confirmed they are 18 or over.
+  ///
+  /// A timestamp rather than a boolean so there is a record of WHEN the
+  /// confirmation was given, which is what GDPR Article 5(2) accountability
+  /// actually asks for: being able to demonstrate the basis, not just hold it.
+  ///
+  /// This replaced collecting a full date of birth. The only thing the app
+  /// ever derived from that date was whether the age was at least 18, while
+  /// the onboarding step told the user it was "Used for your calorie and macro
+  /// targets" -- a purpose that stopped existing when the calculator went, and
+  /// arguably never justified a precise identifier. dateOfBirth stays on this
+  /// table, unread, so the one row holding one does not lose it.
+  confirmedAdultAt DateTime?
   tourCompletedAt DateTime?
 
   // Self-reported context from onboarding, all editable afterwards. `goals`
