@@ -117,6 +117,11 @@ export function useLogInjection() {
 export interface Checkin {
   id: string;
   weightKg: number | null;
+  /*
+    Never captured by any screen, never displayed, and null in every row that
+    exists. The server no longer accepts it. Kept on the type because the
+    column is still there and still comes back in the payload.
+  */
   bodyFatPct: number | null;
   energy: number | null;
   mood: number | null;

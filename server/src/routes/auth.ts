@@ -79,10 +79,23 @@ authRouter.get("/me", requireAuth, async (req, res) => {
 
 const updateProfileSchema = z.object({
   name: z.string().optional(),
-  sex: z.enum(["Male", "Female"]).optional(),
-  experience: z.enum(["BEGINNER", "INTERMEDIATE", "ADVANCED"]).optional(),
+  /*
+    WHAT THE CALCULATOR ASKED FOR.
+
+    sex, heightCm, activityLevel and nutritionGoal were the inputs to a
+    Mifflin-St Jeor calorie target, and experience was going to tune how much
+    the app explained. The calculator is gone. No screen has sent any of
+    these since, and the profile form that collected them went with it -- so
+    the route was accepting five fields that nothing could produce and
+    nothing would read.
+
+    weightKg stays, and is the one that earned it: check-ins record weight
+    and Progress charts it.
+
+    The columns stay too, and the two rows holding values keep them. Still
+    returned by /auth/me for the same reason.
+  */
   weightKg: z.number().positive().optional(),
-  heightCm: z.number().positive().optional(),
   /*
     A DATE OF BIRTH IS NO LONGER ACCEPTED, and neither is a bare age.
 
@@ -101,8 +114,6 @@ const updateProfileSchema = z.object({
     What it needs is the answer to the question it was actually asking.
   */
   confirmedAdult: z.boolean().optional(),
-  activityLevel: z.enum(["SEDENTARY", "LIGHT", "MODERATE", "ACTIVE", "VERY_ACTIVE"]).optional(),
-  nutritionGoal: z.enum(["CUT", "MAINTAIN", "BULK"]).optional(),
   checkinCadence: z.enum(["DAILY", "WEEKLY", "BIWEEKLY", "MONTHLY"]).optional(),
 
   // Onboarding. Dates come over as booleans — the client says "this is done"
