@@ -25,10 +25,9 @@ import {
   useLogInjection,
   useStackItems,
 } from "../lib/queries";
-import { type CycleState, cycleState, describeCycle, describeRemaining } from "../lib/cycle";
+import { type CycleState, cycleState } from "../lib/cycle";
 import { computeAdherence } from "../lib/adherence";
 import { computeStreak } from "../lib/streak";
-import { todayDow } from "../lib/schedule";
 import { AsyncBlock, ErrorText, Panel } from "../components/primitives";
 import { TourTarget } from "../components/tour";
 import { colors, radii, space, type } from "../theme";
@@ -47,8 +46,6 @@ export function HomeScreen() {
   const [askOpen, setAskOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  const today = todayDow();
-
   // An item in its off phase isn't due, however its weekday schedule reads —
   // the cycle outranks the weekly pattern.
   const cycles = useMemo(
@@ -57,16 +54,6 @@ export function HomeScreen() {
         .map((i) => ({ item: i, cycle: cycleState(i.startedAt, i.cycleOnDays, i.cycleOffDays) }))
         .filter((c): c is { item: StackItem; cycle: CycleState } => c.cycle !== null),
     [items],
-  );
-
-  const offIds = useMemo(
-    () => new Set(cycles.filter((c) => c.cycle.phase === "off").map((c) => c.item.id)),
-    [cycles],
-  );
-
-  const restingToday = useMemo(
-    () => (items ?? []).filter((i) => i.scheduleDays.includes(today) && offIds.has(i.id)),
-    [items, today, offIds],
   );
 
   /*
@@ -235,32 +222,28 @@ export function HomeScreen() {
   );
 
 
-  // The assistant answers against what is actually on screen, so it reports the
-  // same numbers the user is looking at instead of re-deriving date math.
-  const assistantContext = useMemo(() => {
-    const lines: string[] = [
-      `Today: ${doneCount} of ${slots.length} due doses logged.`,
-    ];
-    if (adherence.pct !== null) {
-      lines.push(
-        `Adherence last 7 days: ${adherence.pct}% (${adherence.done} of ${adherence.due} doses). Current streak: ${adherence.streak} days.`,
-      );
-    }
-    cycles.forEach(({ item, cycle }) => {
-      lines.push(
-        `${item.peptideName} cycle: ${cycle.phase} phase, ${describeCycle(cycle)}, ${describeRemaining(cycle)}.`,
-      );
-    });
-    if (restingToday.length > 0) {
-      lines.push(
-        `Resting today (off cycle): ${restingToday.map((i) => i.peptideName).join(", ")}.`,
-      );
-    }
-    body?.nexts.forEach((n) => {
-      lines.push(`Next injection site for ${n.name}: ${n.site.label}.`);
-    });
-    return lines.join("\n");
-  }, [doneCount, slots, adherence, cycles, restingToday, body]);
+  /*
+    THE ON-SCREEN SUMMARY IS GONE, and it is worth being honest about what
+    that costs.
+
+    It existed so the assistant would quote the same adherence percentage and
+    cycle position the user was looking at, rather than re-deriving them from
+    raw rows and drifting by a day. That was a real benefit and it is lost: the
+    server now hands the model the records and the model does its own
+    arithmetic, so an answer can disagree slightly with the figure above it.
+
+    It went because it was a free-text field, composed on the client, spliced
+    into the system prompt that holds the assistant's refusal rules. In this
+    app it only ever carried numbers. From a modified client it carries
+    whatever the sender likes, at the same level of authority as the rules
+    above it. A summary that makes answers a day fresher is not worth a seam
+    in the one boundary the product's position rests on.
+
+    The way to have both is to compute these figures on the server from the
+    same rows, which means lib/adherence.ts and lib/cycle.ts moving somewhere
+    both sides can import. Worth doing; not worth leaving the seam open until
+    it is done.
+  */
 
   const assistantSuggestions = useMemo(() => {
     const out: string[] = [];
@@ -459,7 +442,6 @@ export function HomeScreen() {
       <AssistantSheet
         visible={askOpen}
         onClose={() => setAskOpen(false)}
-        context={assistantContext}
         suggestions={assistantSuggestions}
       />
 
