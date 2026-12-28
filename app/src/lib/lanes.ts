@@ -31,11 +31,7 @@ for. Nothing before the first log is drawn at all.
 import { cycleState } from "./cycle";
 import { loggedCountsByDay, tallyDay } from "./doses";
 
-const DAY_MS = 24 * 3600 * 1000;
-
-function startOfDay(d: Date | number): number {
-  return new Date(d).setHours(0, 0, 0, 0);
-}
+import { addDays, dayKey, daysBetween } from "./day";
 
 function dayOfWeek(d: Date): number {
   const x = d.getDay();
@@ -99,7 +95,7 @@ export function buildMatrix(
 ): Matrix {
   const loggedByDay = loggedCountsByDay(logs);
 
-  const todayKey = startOfDay(now);
+  const todayKey = dayKey(now);
 
   /*
     The day the record begins: the first dose ever logged, on any item.
@@ -110,22 +106,24 @@ export function buildMatrix(
     and a scheduled dose with no log is a real gap.
   */
   const recordFrom = logs.reduce<number | null>((earliest, log) => {
-    const key = startOfDay(new Date(log.takenAt));
+    const key = dayKey(log.takenAt);
     return earliest === null || key < earliest ? key : earliest;
   }, null);
 
   const dates: Date[] = [];
-  for (let i = windowDays - 1; i >= 0; i--) dates.push(new Date(todayKey - i * DAY_MS));
+  // Stepped by the calendar: subtracting 86,400,000 lands an hour off local
+  // midnight across a clock change, which shifts a whole column by a day.
+  for (let i = windowDays - 1; i >= 0; i--) dates.push(addDays(now, -i));
 
   let logged = 0;
   let due = 0;
   let offDays = 0;
 
   const lanes: Lane[] = items.map((item) => {
-    const startKey = startOfDay(new Date(item.startedAt));
+    const startKey = dayKey(item.startedAt);
 
     const cells = dates.map((date): CellState => {
-      const key = startOfDay(date);
+      const key = dayKey(date);
       // Before the item existed, nothing was ever owed for it.
       if (startKey > key) return "none";
 
@@ -170,11 +168,11 @@ export function buildMatrix(
     return { id: item.id, name: item.peptideName, cells };
   });
 
-  const firstColumn = startOfDay(dates[0]);
+  const firstColumn = dayKey(dates[0]);
   const recordDays =
     recordFrom === null
       ? null
-      : Math.round((todayKey - Math.max(recordFrom, firstColumn)) / DAY_MS) + 1;
+      : daysBetween(Math.max(recordFrom, firstColumn), todayKey) + 1;
 
   return { lanes, dates, logged, due, offDays, recordDays };
 }

@@ -14,6 +14,8 @@ business scoring somebody against a number they picked for themselves in
 their first five minutes. It decides one thing: whether the check-in screen
 says "due today" or tells you when the next one comes round.
 */
+import { addDays, daysBetween } from "../lib/day";
+
 export type CheckinCadence = "DAILY" | "WEEKLY" | "BIWEEKLY" | "MONTHLY";
 
 export const CADENCE_DAYS: Record<CheckinCadence, number> = {
@@ -81,25 +83,24 @@ export interface CadenceState {
 export function cadenceState(lastAt: string | null, cadence: CheckinCadence): CadenceState {
   if (lastAt == null) return { due: true, nextAt: null };
 
-  const last = new Date(lastAt);
-  const lastDay = new Date(last.getFullYear(), last.getMonth(), last.getDate()).getTime();
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-
-  const elapsed = Math.round((today - lastDay) / 86400000);
+  /*
+    Calendar days throughout. This used to round a millisecond division,
+    which is right by accident across a clock change rather than right on
+    purpose; addDays also lands on local midnight on both sides of one,
+    which setDate on a timestamp does not reliably do.
+  */
+  const elapsed = daysBetween(lastAt, new Date());
   const interval = CADENCE_DAYS[cadence];
   if (elapsed >= interval) return { due: true, nextAt: null };
 
-  const next = new Date(lastDay);
-  next.setDate(next.getDate() + interval);
-  return { due: false, nextAt: next };
+  return { due: false, nextAt: addDays(lastAt, interval) };
 }
 
 /** "due today" / "next on Sat 22" — the tail of a sentence, never the whole one. */
 export function cadenceTail(state: CadenceState): string {
   if (state.due) return "due today";
   const next = state.nextAt as Date;
-  const days = Math.round((next.getTime() - Date.now()) / 86400000);
+  const days = daysBetween(new Date(), next);
   if (days <= 1) return "next tomorrow";
   // Inside a week a weekday name is the fastest thing to read; past that it
   // stops being a date you can place and wants the number.

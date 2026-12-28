@@ -1,3 +1,4 @@
+import { dayKey } from "../lib/day";
 import { useMemo, useState } from "react";
 import { Modal, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -22,7 +23,7 @@ export function CheckinScreen() {
 
   const checkinDays = useMemo(() => {
     const out = new Set<number>();
-    (checkins ?? []).forEach((c) => out.add(new Date(c.createdAt).setHours(0, 0, 0, 0)));
+    (checkins ?? []).forEach((c) => out.add(dayKey(c.createdAt)));
     return out;
   }, [checkins]);
 

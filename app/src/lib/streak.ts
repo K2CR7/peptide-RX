@@ -24,12 +24,8 @@ logging the dose is what pushes it over.
 import { cycleState } from "./cycle";
 import { loggedCountsByDay, tallyDay } from "./doses";
 
-const DAY_MS = 24 * 3600 * 1000;
+import { addDays, dayKey } from "./day";
 const LOOKBACK_DAYS = 400;
-
-function startOfDay(d: Date | number): number {
-  return new Date(d).setHours(0, 0, 0, 0);
-}
 
 function dayOfWeek(d: Date): number {
   const x = d.getDay();
@@ -89,7 +85,7 @@ export function computeStreak(
   const loggedByDay = loggedCountsByDay(logs);
 
   const opened = new Set(openedDays);
-  const todayKey = startOfDay(now);
+  const todayKey = dayKey(now);
 
   /** null means unresolved — only ever today. */
   function evaluate(key: number): { kept: boolean; by: KeptBy | null } | null {
@@ -102,7 +98,7 @@ export function computeStreak(
     items.forEach((item) => {
       if (!item.scheduleDays.includes(dow)) return;
       // A day before an item existed can't be a miss for it.
-      if (startOfDay(new Date(item.startedAt)) > key) return;
+      if (dayKey(item.startedAt) > key) return;
       // An off-phase day was never due, however the weekday schedule reads.
       const cycle = cycleState(item.startedAt, item.cycleOnDays, item.cycleOffDays, date);
       if (cycle?.phase === "off") return;
@@ -129,7 +125,7 @@ export function computeStreak(
   // The run of finished days behind today.
   let completed = 0;
   for (let i = 1; i < LOOKBACK_DAYS; i++) {
-    const day = evaluate(todayKey - i * DAY_MS);
+    const day = evaluate(dayKey(addDays(now, -i)));
     if (!day?.kept) break;
     completed += 1;
   }
@@ -139,7 +135,7 @@ export function computeStreak(
   let longest = 0;
   let run = 0;
   for (let i = LOOKBACK_DAYS - 1; i >= 0; i--) {
-    const day = evaluate(todayKey - i * DAY_MS);
+    const day = evaluate(dayKey(addDays(now, -i)));
     if (!day) continue;
     run = day.kept ? run + 1 : 0;
     if (run > longest) longest = run;

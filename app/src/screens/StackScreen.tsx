@@ -5,7 +5,7 @@ import { Select } from "../components/Select";
 import { PhoneModalFrame } from "../components/PhoneModalFrame";
 import { BookIcon, PlusMark } from "../components/icons";
 import { CyclePhaseBar, laneWidth } from "../components/ItemGraphics";
-import { DOSE_UNITS, doseParts, formatDose, speakDose } from "../lib/dose";
+import { DOSE_GAP, DOSE_UNITS, doseParts, formatDose, speakDose } from "../lib/dose";
 import { PEPTIDE_REFERENCE } from "../data/peptideReference";
 import {
   CUSTOM_CYCLE_LABEL, NO_CYCLE_LABEL, cycleOptionLabels, cycleState, describeCycle,
@@ -304,12 +304,18 @@ function StackItemRow({
           it. The screen reader still gets the dose spoken properly rather
           than as digits and a unit glued together.
         */}
+        {/*
+          DOSE_GAP, not " ". Splitting the dose across two Text runs to weight
+          them differently also splits the non-breaking space formatDose uses,
+          and an ordinary space lets the row wrap between "10" and "units" --
+          which is the precise ambiguity the unit rules exist to prevent.
+        */}
         <Text style={{ marginTop: 3 }} accessibilityLabel={speakDose(item.dose, item.unit)}>
           <Text style={{ fontFamily: font.numeralMedium, fontSize: 17, color: colors.ink }}>
             {doseParts(item.dose, item.unit).value}
           </Text>
           <Text style={{ fontFamily: font.regular, fontSize: 13, color: colors.ink3 }}>
-            {" " + doseParts(item.dose, item.unit).unit}
+            {DOSE_GAP + doseParts(item.dose, item.unit).unit}
           </Text>
         </Text>
         <Text style={[type.metaSm, { marginTop: 1 }]} numberOfLines={1}>

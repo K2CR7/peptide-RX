@@ -36,6 +36,7 @@ What does NOT carry over is the reference's streak pill. The app already
 counts days on protocol, and a second count, on a second screen, measuring a
 second thing, is how an instrument turns into a game.
 */
+import { addDays, dayKey, daysAgo } from "../lib/day";
 import { useCallback, useRef } from "react";
 import { useFocusEffect } from "@react-navigation/native";
 import { Animated, Easing, Pressable, Text, View } from "react-native";
@@ -68,12 +69,9 @@ const WORD_W = Math.round(ORB * 0.46);
 
 /** Sunday-first, matching the strip above, because JS getDay() is too. */
 function weekDates(now: Date): Date[] {
-  const start = new Date(now);
-  start.setHours(0, 0, 0, 0);
-  start.setDate(start.getDate() - start.getDay());
+  const start = addDays(now, -now.getDay());
   return Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(start);
-    d.setDate(start.getDate() + i);
+    const d = addDays(start, i);
     return d;
   });
 }
@@ -102,7 +100,7 @@ export function CheckinHero({
   now?: Date;
 }) {
   const week = weekDates(now);
-  const todayKey = new Date(now).setHours(0, 0, 0, 0);
+  const todayKey = dayKey(now);
 
   /*
     The scatter.
@@ -337,10 +335,7 @@ export function CheckinHero({
 export function CheckinCount({ total, lastAt }: { total: number; lastAt: string | null }) {
   if (total === 0) return null;
 
-  const days =
-    lastAt === null
-      ? null
-      : Math.round((Date.now() - new Date(lastAt).getTime()) / 86400000);
+  const days = lastAt === null ? null : daysAgo(lastAt);
 
   return (
     <View

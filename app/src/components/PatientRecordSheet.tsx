@@ -22,7 +22,7 @@ import { Initials, grantedScopes } from "./careBits";
 import { ChatIcon, ChevronRight } from "./icons";
 import { NasalSprayIcon, PillBottleIcon, VialSyringeIcon } from "./RouteIcons";
 import { getRouteKey } from "../lib/injectionSites";
-import { doseParts } from "../lib/dose";
+import { DOSE_GAP, doseParts } from "../lib/dose";
 import { type FoodEntry, average, num, startOfDay } from "../lib/food";
 import {
   type ShareGrant,
@@ -267,7 +267,7 @@ export function PatientRecordSheet({
                         {doseParts(item.dose, item.unit).value}
                       </Text>
                       <Text style={{ fontFamily: font.regular, fontSize: 13, color: colors.ink3 }}>
-                        {" " + doseParts(item.dose, item.unit).unit}
+                        {DOSE_GAP + doseParts(item.dose, item.unit).unit}
                       </Text>
                     </Text>
                     <Text style={type.metaSm} numberOfLines={1}>

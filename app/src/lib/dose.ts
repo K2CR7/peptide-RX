@@ -71,9 +71,37 @@ export function formatDoseValue(value: number): string {
   if (!Number.isFinite(value)) return "—";
 
   const rounded = Number(value.toFixed(4));
+
+  /*
+    THOUSANDS ARE GROUPED, which they were not.
+
+    ISMP's error-prone dose designations list names this one explicitly:
+    "Large doses without properly placed commas", giving 100000 units
+    mistaken as 10,000 or 1,000,000, and 1000000 mistaken as 100,000. Best
+    practice is a separator at or above 1,000.
+
+    This app was rendering exactly the listed string. The dose picker offers
+    1000, 1500, 2000, 2500, 5000 and 10000 as presets, which are the ordinary
+    values for peptides measured in units, and String(10000) is "10000 units"
+    on the row, in the detail sheet and in the clinician's view.
+
+    toLocaleString rather than hand-inserted commas, because ISMP's own note
+    says commas are decimal separators in some countries. Grouping in the
+    reader's locale is right where a hardcoded comma would be actively
+    dangerous for the user it is wrong for.
+
+    Below 1,000 it is passed through untouched: a separator is the rule at or
+    above a thousand, and there is nothing to group under it. The fraction
+    digits are capped at the 4 the rounding already allows, so toLocaleString
+    cannot reintroduce the trailing zero the next paragraph exists to forbid.
+  */
+  if (Math.abs(rounded) >= 1000) {
+    return rounded.toLocaleString(undefined, { maximumFractionDigits: 4 });
+  }
+
   // toString() already drops trailing zeros ("1.50" never appears) and always
-  // writes the leading zero ("0.5", never ".5"), which is both rules at once.
-  // It is spelled out here because it is load-bearing, not incidental.
+  // writes the leading zero ("0.5", never ".5"), which is both ISMP rules at
+  // once. It is spelled out here because it is load-bearing, not incidental.
   return String(rounded);
 }
 
@@ -97,6 +125,18 @@ export function formatDose(value: number, unit: string): string {
 export function doseParts(value: number, unit: string): { value: string; unit: string } {
   return { value: formatDoseValue(value), unit: normalizeUnit(unit) };
 }
+
+/**
+ * The non-breaking space the two halves must be joined with.
+ *
+ * Exported because callers that render the halves separately were joining
+ * them with an ordinary space, which throws away the one thing formatDose
+ * goes out of its way to guarantee: a dose must never wrap between its
+ * number and its unit, because "10" at the end of one line and "units" at
+ * the start of the next is the exact ambiguity the unit rules exist to
+ * prevent.
+ */
+export const DOSE_GAP = " ";
 
 /**
  * How a screen reader should say a dose.
