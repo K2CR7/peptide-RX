@@ -117,6 +117,44 @@ model User {
   stackItems     StackItem[]
   checkins       Checkin[]
   nutritionLogs  NutritionLog[]
+  assistantTurns AssistantTurn[]
+}
+
+/// Every question put to the in-app assistant, and what it answered.
+///
+/// KEPT SERVER-SIDE BECAUSE THE CONVERSATION IS NOT THE CLIENT'S TO ASSERT.
+/// Prior turns used to arrive in the request body with their roles attached,
+/// so a modified client could write words the assistant never said, label
+/// them as the assistant's, and ask it to continue from them. The refusal
+/// this product's whole position rests on was being defended by a prompt the
+/// caller could reach into. Turns are read from here now, and the request
+/// carries no history at all.
+///
+/// It is also the record of what the assistant actually says. Without one
+/// there is no way to answer "what does your assistant tell people", either
+/// for a reviewer or for us noticing drift ourselves.
+model AssistantTurn {
+  id       String   @id @default(cuid())
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  question String
+  answer   String
+
+  /// The model declined, as opposed to answering.
+  refused  Boolean  @default(false)
+
+  /// Our own output check replaced the answer. A non-zero count here is the
+  /// signal that the prompt alone has stopped holding.
+  blocked  Boolean  @default(false)
+
+  /// Which revision of the boundary was in force, so an old answer can be
+  /// read against the rules it was actually given.
+  promptVersion String
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
 }
 
 // Allows logging out of a single device and rotating refresh tokens without

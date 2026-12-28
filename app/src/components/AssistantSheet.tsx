@@ -12,16 +12,27 @@ interface Turn {
 interface Props {
   visible: boolean;
   onClose: () => void;
-  /** What the screen is currently showing, so answers match the numbers on it. */
-  context: string;
   /** Drawn from the user's real data, so the openers are answerable. */
   suggestions: string[];
 }
 
-/** How many prior turns go back to the model — enough for "why?" to resolve. */
-const HISTORY_DEPTH = 8;
+/*
+  WHAT THIS DRAWS IS A TRANSCRIPT, NOT THE CONVERSATION.
 
-export function AssistantSheet({ visible, onClose, context, suggestions }: Props) {
+  `turns` is what this component renders. It used to be what it SENT as
+  well: the last eight turns went up with every question, each carrying its
+  own role, and the server replayed them to the model. That made the client
+  the author of the assistant's side of its own history, which is a strange
+  thing to be when the assistant's refusal to discuss dosing is the entire
+  legal position of the product.
+
+  The server keeps the real conversation now and reads it back per user, so
+  this list is for the eye only. It also used to send `context`, a summary
+  of the screen, interpolated into the system prompt where anything shaped
+  like an instruction read like one. Gone: the server has the same rows the
+  screen was summarising.
+*/
+export function AssistantSheet({ visible, onClose, suggestions }: Props) {
   const ask = useAskAssistant();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [question, setQuestion] = useState("");
@@ -32,13 +43,12 @@ export function AssistantSheet({ visible, onClose, context, suggestions }: Props
     const text = raw.trim();
     if (!text || ask.isPending) return;
 
-    const history = turns.slice(-HISTORY_DEPTH);
     setTurns((t) => [...t, { role: "user", text }]);
     setQuestion("");
     setError(null);
 
     ask.mutate(
-      { question: text, context, history },
+      { question: text },
       {
         onSuccess: (r) => setTurns((t) => [...t, { role: "assistant", text: r.answer }]),
         onError: (e) =>

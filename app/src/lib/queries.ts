@@ -194,13 +194,23 @@ export interface AssistantAnswer {
   answer: string;
 }
 
+/*
+  THE QUESTION AND NOTHING ELSE.
+
+  This used to send `context` (what the screen was showing) and
+  `history` (the prior turns, with their roles). Both were spliced into
+  the system prompt that holds the assistant's refusal rules, which made the
+  boundary something the client could reach into: a modified app could write
+  words the assistant never said, label them as the assistant's own, and ask
+  it to carry on from there.
+
+  The server reads the conversation from its own rows now, and rejects a
+  request carrying either field, so sending them is a 400 rather than a field
+  quietly ignored.
+*/
 export function useAskAssistant() {
   return useMutation({
-    mutationFn: (data: {
-      question: string;
-      context?: string;
-      history?: { role: "user" | "assistant"; text: string }[];
-    }) =>
+    mutationFn: (data: { question: string }) =>
       api.post<AssistantAnswer>("/assistant/ask", data),
   });
 }
