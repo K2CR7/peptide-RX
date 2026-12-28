@@ -284,7 +284,7 @@ export function MainTabs() {
   /*
     TWO APPS, ONE BUILD.
 
-    A provider account has no stack, no check-ins and no macros, so the
+    A provider account has no stack, no check-ins and no food log, so the
     four patient tabs are four empty screens for them. Rendering a
     different set of tabs is not a permission boundary and must never be
     mistaken for one -- the server refuses an ungranted read on its own,

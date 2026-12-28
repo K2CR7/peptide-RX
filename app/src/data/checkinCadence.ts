@@ -18,20 +18,12 @@ import { addDays, daysBetween } from "../lib/day";
 
 export type CheckinCadence = "DAILY" | "WEEKLY" | "BIWEEKLY" | "MONTHLY";
 
-export const CADENCE_DAYS: Record<CheckinCadence, number> = {
+const CADENCE_DAYS: Record<CheckinCadence, number> = {
   DAILY: 1,
   WEEKLY: 7,
   BIWEEKLY: 14,
   MONTHLY: 30,
 };
-
-export const CADENCE_LABELS: Record<CheckinCadence, string> = {
-  DAILY: "Daily",
-  WEEKLY: "Weekly",
-  BIWEEKLY: "Every two weeks",
-  MONTHLY: "Monthly",
-};
-
 /** The short form, for places that are already saying something else. */
 export const CADENCE_SHORT: Record<CheckinCadence, string> = {
   DAILY: "Daily",

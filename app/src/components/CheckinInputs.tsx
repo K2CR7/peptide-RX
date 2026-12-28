@@ -127,7 +127,7 @@ function Bar({ filled, isHead, index }: { filled: boolean; isHead: boolean; inde
   nothing to them three months later when they are trying to work out whether
   a compound did anything.
 */
-export const FEELING_TAGS = [
+const FEELING_TAGS = [
   "Energetic",
   "Tired",
   "Focused",

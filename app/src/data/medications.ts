@@ -82,11 +82,6 @@ export const MEDICATION_OPTIONS: MedicationOption[] = [
     examples: "cypionate, enanthate, gel",
   },
 ];
-
-export function medicationLabel(id: string): string {
-  return MEDICATION_OPTIONS.find((m) => m.id === id)?.label ?? id;
-}
-
 /** True for anything the user typed in rather than picked. */
 export function isCustomMedication(id: string): boolean {
   return !MEDICATION_OPTIONS.some((m) => m.id === id);

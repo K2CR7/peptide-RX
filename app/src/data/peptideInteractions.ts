@@ -137,7 +137,7 @@ const GH_AXIS_CAUTIONS: PeptideMedInteraction[] = [
  * Keyed by the peptide name exactly as it appears in PEPTIDE_REFERENCE.
  * A peptide absent from this map falls back to NO_DATA.
  */
-export const PEPTIDE_MED_INTERACTIONS: Record<string, PeptideMedInteraction[]> = {
+const PEPTIDE_MED_INTERACTIONS: Record<string, PeptideMedInteraction[]> = {
   Semaglutide: GLP1_CAUTIONS,
 
   Retatrutide: [

@@ -86,7 +86,7 @@ export interface CycleOption {
 export const NO_CYCLE_LABEL = "No cycle";
 export const CUSTOM_CYCLE_LABEL = "Custom…";
 
-export const CYCLE_OPTIONS: CycleOption[] = [
+const CYCLE_OPTIONS: CycleOption[] = [
   { label: NO_CYCLE_LABEL, onDays: null, offDays: null },
   { label: "4 weeks on / 4 off", onDays: 28, offDays: 28 },
   { label: "6 weeks on / 2 off", onDays: 42, offDays: 14 },

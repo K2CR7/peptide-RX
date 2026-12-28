@@ -216,40 +216,4 @@ export function Fade({
 
   return <Animated.View style={[style, { opacity }]}>{children}</Animated.View>;
 }
-
-/**
- * Drives a 0 to 1 value once on mount, for animating something that is not a
- * whole subtree — a dimming scrim, a rail.
- *
- * Native by default: opacity, transform, colour and borderRadius are all on
- * the native driver's allowlist, a scrim is opacity, and a rail should be
- * scaleX. Pass `native: false` only when the value is interpolated into a
- * layout prop (`width`, `height`) or into any SVG attribute, since
- * react-native-svg has no native-driver integration at all. On device the
- * wrong choice throws at dev time naming the offending prop, which is the
- * good failure mode.
- */
-export function useEntrance(duration: number = DUR.enter, delay = 0, native = true) {
-  const progress = useRef(new Animated.Value(0)).current;
-  const reduced = useReduceMotion();
-
-  useEffect(() => {
-    progress.setValue(0);
-    const anim = Animated.timing(progress, {
-      toValue: 1,
-      duration: dur(duration, reduced),
-      delay: dur(delay, reduced),
-      easing: EASE,
-      useNativeDriver: native,
-    });
-    anim.start();
-    return () => {
-      anim.stop();
-      progress.setValue(1);
-    };
-  }, [delay, duration, native, progress, reduced]);
-
-  return progress;
-}
-
 export { Animated };

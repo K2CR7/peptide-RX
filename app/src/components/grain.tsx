@@ -54,8 +54,8 @@ import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from "react-nat
 import { colors } from "../theme";
 
 export const CHECK_WORD = require("../../assets/checkin-word.png");
-export const CLOUD_A = require("../../assets/checkin-cloud-a.png");
-export const CLOUD_B = require("../../assets/checkin-cloud-b.png");
+const CLOUD_A = require("../../assets/checkin-cloud-a.png");
+const CLOUD_B = require("../../assets/checkin-cloud-b.png");
 
 export const ORB = 236;
 
@@ -65,7 +65,7 @@ export const ORB_BOX = ORB + OUT * 2;
 
 
 /** A value that runs 0 to 1 forever. One of these per animated node. */
-export function useLoop(duration: number, easing: (t: number) => number = Easing.linear) {
+function useLoop(duration: number, easing: (t: number) => number = Easing.linear) {
   const v = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -79,7 +79,7 @@ export function useLoop(duration: number, easing: (t: number) => number = Easing
   return v;
 }
 
-export const spinTo = (v: Animated.Value, deg: number) =>
+const spinTo = (v: Animated.Value, deg: number) =>
   v.interpolate({ inputRange: [0, 1], outputRange: ["0deg", `${deg}deg`] });
 
 /* ------------------------------------------------------------- particles */
@@ -122,7 +122,7 @@ const TILE = 512;
   Rotation is not available to a tiled plane: the pattern only meets its
   neighbours at right angles.
 */
-export function DustField() {
+function DustField() {
   const { width, height } = useWindowDimensions();
   const drift = useLoop(30000);
 

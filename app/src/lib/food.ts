@@ -102,15 +102,6 @@ export const SYMPTOM_LABEL: Record<number, string> = {
 */
 import { sameDay, startOfDay } from "./day";
 export { sameDay, startOfDay };
-
-/** The half-open window for one local day, as the server wants it. */
-export function dayWindow(day: Date): { from: string; to: string } {
-  const from = startOfDay(day);
-  const to = new Date(from);
-  to.setDate(to.getDate() + 1);
-  return { from: from.toISOString(), to: to.toISOString() };
-}
-
 export function entriesOn(entries: FoodEntry[], day: Date): FoodEntry[] {
   return entries
     .filter((e) => sameDay(new Date(e.loggedAt), day))
