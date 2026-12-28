@@ -215,7 +215,14 @@ const signupSchema = z.object({
     on this claim. This one does not act on it.
   */
   role: z.enum(["PATIENT", "CLINICIAN"]).optional(),
-});
+
+  /*
+    Strict. `role` and `name` are both optional, so Zod stripped a misspelled
+    one and signed the person up anyway -- a typo in `role` silently produced
+    a patient account for somebody who asked for a clinician one, who then
+    finds the wrong set of tabs and no way to tell why.
+  */
+}).strict();
 
 authRouter.post("/signup", async (req, res) => {
   const parsed = signupSchema.safeParse(req.body);
@@ -260,10 +267,12 @@ authRouter.post("/signup", async (req, res) => {
   });
 });
 
-const loginSchema = z.object({
-  email: z.string().email(),
-  password: z.string(),
-});
+const loginSchema = z
+  .object({
+    email: z.string().email(),
+    password: z.string(),
+  })
+  .strict();
 
 authRouter.post("/login", async (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
@@ -285,7 +294,7 @@ authRouter.post("/login", async (req, res) => {
   res.json({ user: serializeUser(user), ...tokens });
 });
 
-const refreshSchema = z.object({ refreshToken: z.string() });
+const refreshSchema = z.object({ refreshToken: z.string() }).strict();
 
 authRouter.post("/refresh", async (req, res) => {
   const parsed = refreshSchema.safeParse(req.body);

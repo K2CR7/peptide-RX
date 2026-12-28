@@ -88,6 +88,57 @@ console.log("=== and nor is a body fat percentage ===");
   const c = await call("/checkins", { method: "POST", token: tok, body: { weightKg: 82, energy: 3, mood: 3, tags: ["Sleep"], notes: "ok" } });
   ok("an ordinary check-in still saves", c.status < 300, String(c.status));
 }
+
+console.log("");
+console.log("=== the auth routes refuse what they cannot store ===");
+{
+  /*
+    signup and login were non-strict, so Zod stripped unknown keys. `role` and
+    `name` are both optional, which made a typo in `role` sign somebody up as a
+    patient when they asked for a clinician account -- they then find the wrong
+    set of tabs, an empty patient list and nothing anywhere saying why.
+  */
+  const addr = () =>
+    `au-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@example.test`;
+  const post = (p, body) => call(p, { method: "POST", body });
+
+  const plain = await post("/auth/signup", { email: addr(), password: "test-password-123" });
+  ok("signing up with no role still works", plain.status === 201, String(plain.status));
+  ok("and that account is a patient", plain.json?.user?.role === "PATIENT", String(plain.json?.user?.role));
+
+  const clin = await post("/auth/signup", {
+    email: addr(), password: "test-password-123", name: "Example", role: "CLINICIAN",
+  });
+  ok("signing up as a clinician still works", clin.status === 201, String(clin.status));
+  ok("and that account is a clinician", clin.json?.user?.role === "CLINICIAN", String(clin.json?.user?.role));
+
+  const typoRole = await post("/auth/signup", {
+    email: addr(), password: "test-password-123", rle: "CLINICIAN",
+  });
+  ok("a misspelled role is refused, not quietly made a patient", typoRole.status === 400, String(typoRole.status));
+
+  const typoName = await post("/auth/signup", {
+    email: addr(), password: "test-password-123", nmae: "Example",
+  });
+  ok("a misspelled name is refused", typoName.status === 400, String(typoName.status));
+
+  const email = addr();
+  await post("/auth/signup", { email, password: "test-password-123" });
+
+  const good = await post("/auth/login", { email, password: "test-password-123" });
+  ok("logging in still works", good.status === 200, String(good.status));
+
+  const extra = await post("/auth/login", { email, password: "test-password-123", remember: true });
+  ok("an unknown key on login is refused", extra.status === 400, String(extra.status));
+
+  const refreshed = await post("/auth/refresh", { refreshToken: good.json.refreshToken });
+  ok("refreshing still works", refreshed.status === 200, String(refreshed.status));
+
+  const refreshExtra = await post("/auth/refresh", {
+    refreshToken: refreshed.json.refreshToken, scope: "all",
+  });
+  ok("an unknown key on refresh is refused", refreshExtra.status === 400, String(refreshExtra.status));
+}
 console.log(`${pass} passed, ${fail} failed`);
 console.log("");
 process.exit(fail === 0 ? 0 : 1);
