@@ -81,12 +81,40 @@ const FLANKS: InjectionSite[] = rotating([
   { id: "flank-r", label: "Right Flank", short: "Flank R", desc: "Right love handle / lateral hip", view: "front", x: 74, y: 172 },
 ]);
 
-const GLUTES_AND_LATS: InjectionSite[] = rotating([
+const GLUTES: InjectionSite[] = rotating([
   { id: "glute-l", label: "Left Glute", short: "Glute L", desc: "Upper outer quadrant of left buttock", view: "back", x: 79, y: 160 },
   { id: "glute-r", label: "Right Glute", short: "Glute R", desc: "Upper outer quadrant of right buttock", view: "back", x: 121, y: 160 },
-  { id: "lat-l", label: "Left Lateral Thigh", short: "Lat L", desc: "Outer middle of left thigh, relaxed", view: "front", x: 124, y: 218 },
-  { id: "lat-r", label: "Right Lateral Thigh", short: "Lat R", desc: "Outer middle of right thigh, relaxed", view: "front", x: 76, y: 218 },
 ]);
+
+/*
+  ONE NAME PER PLACE ON THE BODY.
+
+  The IM route used to carry its own pair of outer-thigh sites, "lat-l" and
+  "lat-r", at (124, 218) and (76, 218) -- two viewbox units from the SubQ
+  route's "thigh-l" and "thigh-r" at (122, 220) and (78, 220). The same
+  patch of leg, under two ids, because the two route lists were written
+  separately.
+
+  That is not cosmetic. Rotation is counted per site id across every
+  peptide, deliberately, since tissue does not care which vial the dose came
+  from. With two ids for one place, an IM dose into the outer thigh left the
+  SubQ route's thigh looking untouched -- so the app would recommend, in
+  good faith, the spot you injected yesterday. Rotation advice that is
+  confidently wrong is worse than none.
+
+  Old logs still hold the retired ids, so they are mapped rather than
+  dropped: a dose is a thing that happened and must not disappear from the
+  figure because the app renamed a site.
+*/
+const SITE_ALIASES: Record<string, string> = {
+  "lat-l": "thigh-l",
+  "lat-r": "thigh-r",
+};
+
+/** The id a stored site should be read as today. */
+export function canonSite(id: string): string {
+  return SITE_ALIASES[id] ?? id;
+}
 
 const DELTOIDS = (desc: string): InjectionSite[] =>
   rotating([
@@ -137,9 +165,22 @@ const MOUTH: InjectionSite = {
 
 export const ROUTE_SITES: Record<RouteKey, InjectionSite[]> = {
   SubQ: [...ABDOMEN, ...FLANKS, ...THIGHS],
-  IM: [...DELTOIDS("Outer upper arm, 3 fingers below shoulder"), ...GLUTES_AND_LATS],
+  IM: [...DELTOIDS("Outer upper arm, 3 fingers below shoulder"), ...GLUTES, ...THIGHS],
+  /*
+    THE FLANKS WERE MISSING HERE, and only here.
+
+    Pick "SubQ" and you get the love handles. Pick "SubQ or IM" -- the
+    setting most people choose for a peptide that can go either way -- and
+    they vanished, while two deltoids appeared in their place. So the same
+    subcutaneous dose had a different set of subcutaneous sites depending
+    on a dropdown, and a GLP-1 ended up offering shoulders but not hips.
+
+    A route that permits both should be the union of what each permits, not
+    a third hand-written list that drifts from both of them.
+  */
   "SubQ or IM": [
     ...ABDOMEN,
+    ...FLANKS,
     ...THIGHS,
     ...DELTOIDS("Outer upper arm, if going IM"),
   ],
@@ -148,7 +189,8 @@ export const ROUTE_SITES: Record<RouteKey, InjectionSite[]> = {
 };
 
 /** Human label for a site id, across every route's site list. */
-export function siteLabel(id: string): string {
+export function siteLabel(rawId: string): string {
+  const id = canonSite(rawId);
   for (const sites of Object.values(ROUTE_SITES)) {
     const hit = sites.find((s) => s.id === id);
     if (hit) return hit.label;
@@ -260,7 +302,7 @@ export function rotationHistory(
   const usable = new Set(ROUTE_SITES[routeKey].map((s) => s.id));
   return [...logs]
     .sort((a, b) => new Date(a.takenAt).getTime() - new Date(b.takenAt).getTime())
-    .map((log) => log.site)
+    .map((log) => (log.site === null ? null : canonSite(log.site)))
     .filter((site): site is string => site !== null && usable.has(site));
 }
 
@@ -281,8 +323,9 @@ export function daysSinceBySite(
     // Future-dated rows are not a thing the app writes, but a clock change
     // can produce one and a negative here would read as "used tomorrow".
     const clamped = Math.max(0, days);
-    const seen = out.get(log.site);
-    if (seen === undefined || clamped < seen) out.set(log.site, clamped);
+    const at = canonSite(log.site);
+    const seen = out.get(at);
+    if (seen === undefined || clamped < seen) out.set(at, clamped);
   });
   return out;
 }
@@ -293,5 +336,6 @@ export function daysSinceBySite(
  * oral or nasal dose must not shift the cycle along.
  */
 export function siteHistory(logs: { site: string | null }[]): string[] {
-  return logs.map((l) => l.site).filter((s): s is string => s !== null);
+  return logs.map((l) => (l.site === null ? null : canonSite(l.site)))
+    .filter((s): s is string => s !== null);
 }
