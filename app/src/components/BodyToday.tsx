@@ -387,46 +387,44 @@ export function BodyToday({
         completely unreachable. A Back button that leads to a clean back is
         a smaller surprise than a Back button that is not there.
       */}
-      {(
-        <View style={{ flexDirection: "row", alignSelf: "center", gap: space.xs }}>
-          {VIEWS.map((v) => {
-            const on = v === view;
-            return (
-              <Pressable
-                key={v}
-                onPress={() => {
-                  setTouched(true);
-                  setView(v);
+      <View style={{ flexDirection: "row", alignSelf: "center", gap: space.xs }}>
+        {VIEWS.map((v) => {
+          const on = v === view;
+          return (
+            <Pressable
+              key={v}
+              onPress={() => {
+                setTouched(true);
+                setView(v);
+              }}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={v === "front" ? "Front view" : "Back view"}
+              style={({ pressed }) => ({
+                minHeight: 36,
+                paddingHorizontal: 18,
+                justifyContent: "center",
+                borderRadius: radii.md,
+                borderWidth: 1,
+                borderColor: on ? colors.signalDim : colors.hairline,
+                backgroundColor: on ? colors.signalFaint : "transparent",
+                opacity: pressed ? 0.7 : 1,
+              })}
+            >
+              <Text
+                style={{
+                  fontFamily: font.semibold,
+                  fontSize: 13,
+                  letterSpacing: 0.3,
+                  color: on ? colors.signalInk : colors.ink3,
                 }}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                accessibilityLabel={v === "front" ? "Front view" : "Back view"}
-                style={({ pressed }) => ({
-                  minHeight: 36,
-                  paddingHorizontal: 18,
-                  justifyContent: "center",
-                  borderRadius: radii.md,
-                  borderWidth: 1,
-                  borderColor: on ? colors.signalDim : colors.hairline,
-                  backgroundColor: on ? colors.signalFaint : "transparent",
-                  opacity: pressed ? 0.7 : 1,
-                })}
               >
-                <Text
-                  style={{
-                    fontFamily: font.semibold,
-                    fontSize: 13,
-                    letterSpacing: 0.3,
-                    color: on ? colors.signalInk : colors.ink3,
-                  }}
-                >
-                  {v === "front" ? "Front" : "Back"}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
+                {v === "front" ? "Front" : "Back"}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
 
       {/* Nothing is drawn until the box has been measured once. A figure at
           width 0 is not a cheap frame, it is a frame with the wrong answer

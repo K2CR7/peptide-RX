@@ -2,7 +2,7 @@
 THE PATIENTS TAB — what a provider account opens on.
 
 A clinician does not get Today, Stack, Progress and Fuel. They have no
-stack, no check-ins and no macros, so those four tabs are four empty
+stack, no check-ins and no food log, so those four tabs are four empty
 screens, and an app whose first screen tells a doctor to add a peptide has
 not understood who signed in. See MainTabs for where that fork is made.
 

@@ -50,7 +50,13 @@ checkinsRouter.post("/upload-url", async (req, res) => {
 
 const createSchema = z.object({
   weightKg: z.number().positive().optional(),
-  bodyFatPct: z.number().min(0).max(100).optional(),
+  /*
+    bodyFatPct is not accepted. No screen ever offered a way to enter it,
+    nothing displayed it, and across every check-in in the database not one
+    row has a value -- it was a column, a validator and a client type with no
+    path between them. The column stays, empty, in case the measurement is
+    ever actually asked for.
+  */
   energy: z.number().int().min(1).max(10).optional(),
   mood: z.number().int().min(1).max(10).optional(),
   notes: z.string().optional(),
@@ -70,7 +76,14 @@ const createSchema = z.object({
   photos: z
     .array(z.object({ angle: z.enum(["front", "side", "back"]), url: z.string().url() }))
     .default([]),
-});
+
+/*
+  STRICT, so a field this route does not accept is a 400 rather than a quiet
+  strip. Zod drops unknown keys by default, which meant a client sending
+  bodyFatPct got a 201 and a check-in without it -- the same silence whether
+  the field was dropped on purpose or the key was misspelled.
+*/
+}).strict();
 
 checkinsRouter.post("/", async (req, res) => {
   const parsed = createSchema.safeParse(req.body);

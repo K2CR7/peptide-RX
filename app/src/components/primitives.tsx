@@ -149,41 +149,9 @@ export function SectionLabel({ children, style }: { children: ReactNode; style?:
   return <Text style={[type.label, style]}>{children}</Text>;
 }
 
-/* -------------------------------------------------------------- StatPair */
-
-/**
- * A measured value and what it measures. Previously rebuilt by hand in the
- * check-in stats, the macro pills and the stack rows, each with its own sizes.
- */
-export function StatPair({
-  value, unit, caption, tone = "ink", size = "md",
-}: {
-  value: string | number;
-  unit?: string;
-  caption?: string;
-  tone?: "ink" | "signal" | "amber" | "red" | "dim";
-  size?: "lg" | "md" | "sm";
-}) {
-  const color = {
-    ink: colors.ink, signal: colors.signalInk, amber: colors.amber,
-    red: colors.red, dim: colors.ink3,
-  }[tone];
-  const valueStyle = size === "lg" ? type.statLg : size === "md" ? type.statMd : type.statSm;
-
-  return (
-    <View>
-      <Text style={[valueStyle, { color }]}>
-        {value}
-        {unit ? <Text style={[type.metaSm, { color: colors.ink3 }]}> {unit}</Text> : null}
-      </Text>
-      {caption ? <Text style={[type.metaSm, { marginTop: 2 }]}>{caption}</Text> : null}
-    </View>
-  );
-}
-
 /* ------------------------------------------------------------------ Chip */
 
-/** Selectable pill. One implementation for the day toggles, macro priorities and profile chips. */
+/** Selectable pill. One implementation for the day toggles and the profile chips. */
 export function Chip({
   label, selected, onPress, tone = "signal", fullWidth,
 }: {

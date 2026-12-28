@@ -36,7 +36,7 @@ What does NOT carry over is the reference's streak pill. The app already
 counts days on protocol, and a second count, on a second screen, measuring a
 second thing, is how an instrument turns into a game.
 */
-import { addDays, dayKey, daysAgo } from "../lib/day";
+import { dayKey, daysAgo, weekOf } from "../lib/day";
 import { useCallback, useRef } from "react";
 import { useFocusEffect } from "@react-navigation/native";
 import { Animated, Easing, Pressable, Text, View } from "react-native";
@@ -48,9 +48,20 @@ import {
   cadenceState,
   cadenceTail,
 } from "../data/checkinCadence";
-import { colors, font, radii, space, type } from "../theme";
+import { colors, font, space, type } from "../theme";
 
-const DAY_LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
+/*
+  Monday first, matching scheduleDays (1..7 from Monday), the month
+  calendar and the stack's day picker.
+
+  This read S M T W T F S, with a private weekDates() to match, because
+  JavaScript's getDay() returns 0 for Sunday and the strip was built
+  straight off it. Two week shapes in one app, and the one that disagreed
+  with the stored schedule was the one on the Today tab: tick Mon, Wed and
+  Fri in the stack and the filled dots here sat one position off from the
+  picker they were set in.
+*/
+const DAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
 
 /*
   checkin-word.png is 560x195. The words sit a little under two thirds
@@ -67,14 +78,6 @@ const WORD_W = Math.round(ORB * 0.46);
   image from the colour. All three are written up there.
 */
 
-/** Sunday-first, matching the strip above, because JS getDay() is too. */
-function weekDates(now: Date): Date[] {
-  const start = addDays(now, -now.getDay());
-  return Array.from({ length: 7 }, (_, i) => {
-    const d = addDays(start, i);
-    return d;
-  });
-}
 
 /*
   Flat, not time-aware. It used to read "this morning" / "this afternoon" /
@@ -99,7 +102,7 @@ export function CheckinHero({
   lastAt?: string | null;
   now?: Date;
 }) {
-  const week = weekDates(now);
+  const week = weekOf(now);
   const todayKey = dayKey(now);
 
   /*

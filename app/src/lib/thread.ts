@@ -14,9 +14,9 @@ Thread.tsx draws these rows and decides nothing about them.
 /** A run breaks when the speaker changes or this much time passes. */
 import { daysBetween, sameDay } from "./day";
 
-export const GROUP_MS = 5 * 60 * 1000;
+const GROUP_MS = 5 * 60 * 1000;
 /** A gap this long earns a divider carrying the clock time. */
-export const JUMP_MS = 15 * 60 * 1000;
+const JUMP_MS = 15 * 60 * 1000;
 
 export const clock = (iso: string) =>
   new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });

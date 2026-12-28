@@ -25,7 +25,13 @@ const createSchema = z.object({
   site: z.string().min(1).nullish(),
   notes: z.string().optional(),
   takenAt: z.string().datetime().optional(),
-});
+
+  /*
+    Strict. Zod strips unknown keys, so a misspelled field answers 201 and
+    saves a dose without it. A log is the record this whole app is built on;
+    it should refuse what it cannot store rather than store it half.
+  */
+}).strict();
 
 injectionLogsRouter.post("/", async (req, res) => {
   const parsed = createSchema.safeParse(req.body);

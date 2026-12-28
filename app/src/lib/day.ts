@@ -66,6 +66,7 @@ import {
   differenceInCalendarDays,
   isSameDay,
   startOfDay as startOfLocalDay,
+  startOfWeek as startOfLocalWeek,
 } from "date-fns";
 
 /** Local midnight at the start of whatever day this instant falls in. */
@@ -135,4 +136,35 @@ export function daysAgo(d: Date | number | string, now: Date = new Date()): numb
 export function isoWeekday(d: Date): number {
   const x = d.getDay();
   return x === 0 ? 7 : x;
+}
+
+/*
+  THE WEEK STARTS ON MONDAY.
+
+  This is not a preference, it is the convention the data is already stored
+  in: `scheduleDays` is 1..7 from Monday. The month calendar says so in its
+  own header, and says why -- a calendar that disagreed with the schedule it
+  is drawing would be a source of off-by-one mistakes, which on a dosing
+  record is not cosmetic. The stack's day picker starts at M for the same
+  reason.
+
+  The check-in strip on the Today tab did not. It had a private weekDates()
+  built on `addDays(now, -now.getDay())` and its letters read S M T W T F S,
+  under a comment explaining it was Sunday-first "because JS getDay() is
+  too". That is the implementation choosing the design: getDay() returns 0
+  for Sunday, so the strip did.
+
+  The result was two week shapes in one app, and the one that disagreed was
+  on the screen a user sees first. Tick Mon, Wed and Fri in the stack and the
+  Today strip put the filled dots one position off from the picker you set
+  them in.
+*/
+export function startOfWeek(d: Date | number | string): Date {
+  return startOfLocalWeek(d instanceof Date ? d : new Date(d), { weekStartsOn: 1 });
+}
+
+/** The seven dates of the week `d` falls in, Monday first. */
+export function weekOf(d: Date | number | string = new Date()): Date[] {
+  const monday = startOfWeek(d);
+  return Array.from({ length: 7 }, (_, i) => addCalendarDays(monday, i));
 }

@@ -1,5 +1,4 @@
 import Svg, { Circle, Line, Path, Polyline, Rect } from "react-native-svg";
-import { colors } from "../theme";
 
 interface IconProps {
   size?: number;
@@ -16,19 +15,6 @@ export function RingIcon({ size = 22, color }: IconProps) {
     </Svg>
   );
 }
-
-export function WeekIcon({ size = 22, color }: IconProps) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Rect x={3.5} y={5} width={17} height={15.5} rx={3} stroke={color} strokeWidth={STROKE} />
-      <Line x1={3.5} y1={10} x2={20.5} y2={10} stroke={color} strokeWidth={STROKE} />
-      <Line x1={8} y1={3} x2={8} y2={7} stroke={color} strokeWidth={STROKE} strokeLinecap="round" />
-      <Line x1={16} y1={3} x2={16} y2={7} stroke={color} strokeWidth={STROKE} strokeLinecap="round" />
-      <Circle cx={8.5} cy={14.5} r={1.5} fill={color} />
-    </Svg>
-  );
-}
-
 export function VialIcon({ size = 22, color }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -98,66 +84,6 @@ export function PlusMark({ size = 16, color }: IconProps) {
     </Svg>
   );
 }
-
-/*
- * Schedule state marks. Each state gets its own SHAPE, not just its own color —
- * a filled disc, an open ring, a barred ring, a small dot — so the week grid
- * stays readable with color removed.
- */
-export function MarkLogged({ size = 15, color }: IconProps) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Circle cx={12} cy={12} r={10} fill={color} />
-      {/* The tick is knocked out of the filled disc, so it has to be the
-          surface behind the icon rather than the icon's own colour. */}
-      <Polyline points="7,12.5 10.5,16 17,8.5" stroke={colors.panel} strokeWidth={2.75} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-    </Svg>
-  );
-}
-
-export function MarkDue({ size = 15, color }: IconProps) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Circle cx={12} cy={12} r={9} stroke={color} strokeWidth={2.5} fill="none" />
-    </Svg>
-  );
-}
-
-/*
-  Some of the day's doses logged, but not all of them.
-
-  The due ring with a filled core, so it sits between MarkDue (empty ring)
-  and MarkLogged (check in a ring) by construction rather than by colour. The
-  core is deliberately not sized to the fraction done: at 16px a disc cannot
-  carry "two of three" legibly, and a reader who thinks it can will misread
-  it. It says started, not finished, and the count says the rest.
-*/
-export function MarkPartial({ size = 15, color }: IconProps) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Circle cx={12} cy={12} r={9} stroke={color} strokeWidth={2.5} fill="none" />
-      <Circle cx={12} cy={12} r={4} fill={color} />
-    </Svg>
-  );
-}
-
-export function MarkMissed({ size = 15, color }: IconProps) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Circle cx={12} cy={12} r={9} stroke={color} strokeWidth={2} fill="none" />
-      <Line x1={7.5} y1={12} x2={16.5} y2={12} stroke={color} strokeWidth={2} strokeLinecap="round" />
-    </Svg>
-  );
-}
-
-export function MarkScheduled({ size = 15, color }: IconProps) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Circle cx={12} cy={12} r={3.25} fill={color} />
-    </Svg>
-  );
-}
-
 /* Injection-guide step marks — drawn, replacing the emoji the craft floor bans. */
 export function StepWash({ size = 34, color }: IconProps) {
   return (
@@ -285,18 +211,6 @@ export function Disclosure({ size = 16, color, open = false }: IconProps & { ope
     </Svg>
   );
 }
-
-export function SwapMark({ size = 14, color }: IconProps) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Line x1={8} y1={4} x2={8} y2={20} stroke={color} strokeWidth={STROKE} strokeLinecap="round" />
-      <Polyline points="4,8 8,4 12,8" stroke={color} strokeWidth={STROKE} strokeLinecap="round" strokeLinejoin="round" />
-      <Line x1={16} y1={20} x2={16} y2={4} stroke={color} strokeWidth={STROKE} strokeLinecap="round" />
-      <Polyline points="12,16 16,20 20,16" stroke={color} strokeWidth={STROKE} strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
-}
-
 /** List marker. Sized to sit on a 13px line without optical drift. */
 export function BulletMark({ size = 5, color }: IconProps) {
   return (

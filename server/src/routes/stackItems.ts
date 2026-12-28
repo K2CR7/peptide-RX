@@ -36,7 +36,14 @@ const createSchema = z.object({
   route: z.string().nullable().optional(),
   cycleOnDays: z.number().int().positive().nullable().optional(),
   cycleOffDays: z.number().int().positive().nullable().optional(),
-});
+
+  /*
+    Strict, because Zod strips unknown keys by default and a stripped key
+    answers 200. A client sending a misspelled field would be told the save
+    worked and find the value absent, with nothing anywhere saying why. That
+    cost an hour twice tonight on two other routes.
+  */
+}).strict();
 
 stackItemsRouter.post("/", async (req, res) => {
   const parsed = createSchema.safeParse(req.body);
@@ -51,7 +58,7 @@ stackItemsRouter.post("/", async (req, res) => {
 
 const updateSchema = createSchema.partial().extend({
   archived: z.boolean().optional(),
-});
+}).strict();
 
 stackItemsRouter.patch("/:id", async (req, res) => {
   const parsed = updateSchema.safeParse(req.body);

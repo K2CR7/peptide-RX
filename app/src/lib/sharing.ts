@@ -71,12 +71,6 @@ export interface ShareMessage {
   createdAt: string;
   readAt: string | null;
 }
-
-/** How much of a conversation is waiting for the signed-in reader. */
-export const unreadOf = (g: ShareGrant) => g.unreadCount ?? 0;
-
-/** Live means redeemed and not withdrawn: the only state that reads data. */
-export const isLive = (g: ShareGrant) => g.acceptedAt !== null && g.revokedAt === null;
 export const isPending = (g: ShareGrant) =>
   g.acceptedAt === null && g.revokedAt === null && new Date(g.expiresAt) > new Date();
 

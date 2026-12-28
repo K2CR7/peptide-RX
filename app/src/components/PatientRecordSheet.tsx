@@ -20,8 +20,7 @@ import { MonthCalendar } from "./MonthCalendar";
 import { PhoneModalFrame } from "./PhoneModalFrame";
 import { Initials, grantedScopes } from "./careBits";
 import { ChatIcon, ChevronRight } from "./icons";
-import { NasalSprayIcon, PillBottleIcon, VialSyringeIcon } from "./RouteIcons";
-import { getRouteKey } from "../lib/injectionSites";
+import { RouteMark } from "./RouteIcons";
 import { DOSE_GAP, doseParts } from "../lib/dose";
 import { type FoodEntry, average, num, startOfDay } from "../lib/food";
 import {
@@ -31,32 +30,23 @@ import {
   usePatientNutritionLogs,
   usePatientStack,
 } from "../lib/sharing";
-import { SectionLabel } from "./primitives";
+import { Panel as SharedPanel, SectionLabel } from "./primitives";
 import { HIT, colors, font, radii, space, type } from "../theme";
 
-function RouteMark({ route }: { route: string | null | undefined }) {
-  const key = getRouteKey(route);
-  if (key === "Oral") return <PillBottleIcon size={22} color={colors.signalInk} />;
-  if (key === "Nasal spray") return <NasalSprayIcon size={22} color={colors.signalInk} />;
-  return <VialSyringeIcon size={22} color={colors.signalInk} />;
-}
 
 /** The standard white panel this sheet puts each section in. */
+/*
+  Panel came from components/primitives, which already had one. The local
+  copy set borderRadius to radii.md where the shared one uses radii.xl, so
+  every panel a clinician sees had 6px corners while every panel in the rest
+  of the app had 10px. Nobody chose that; it is what a reimplementation
+  drifts into.
+
+  The shared one takes a style, so the gap that was baked into the copy is
+  passed where it is wanted instead.
+*/
 function Panel({ children }: { children: React.ReactNode }) {
-  return (
-    <View
-      style={{
-        borderWidth: 1,
-        borderColor: colors.hairline,
-        backgroundColor: colors.panel,
-        borderRadius: radii.md,
-        padding: space.lg,
-        gap: space.sm,
-      }}
-    >
-      {children}
-    </View>
-  );
+  return <SharedPanel style={{ gap: space.sm }}>{children}</SharedPanel>;
 }
 
 /*
@@ -275,7 +265,7 @@ export function PatientRecordSheet({
                       {item.route ? ` · ${item.route}` : ""}
                     </Text>
                   </View>
-                  <RouteMark route={item.route} />
+                  <RouteMark route={item.route} size={22} />
                 </View>
               ))}
             </View>

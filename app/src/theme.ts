@@ -353,9 +353,6 @@ export const space = {
   screen: 40,
 } as const;
 
-/** Kept for arbitrary multiples of the same 4pt grid. */
-export const spacing = (n: number) => n * 4;
-
 /** Minimum tappable edge. Anything interactive clears this. */
 export const HIT = 44;
 

@@ -68,7 +68,7 @@ export function SignUpScreen({ onNavigateSignIn }: { onNavigateSignIn: () => voi
 
         Asked here rather than inferred later, because the two sides are
         different products: a provider has no stack, no check-ins and no
-        macros, and sending one through a survey that asks their body
+        food log, and sending one through a survey that asks their body
         weight is the first thing the app would say to them.
 
         It grants nothing. A provider account can read exactly what a brand
