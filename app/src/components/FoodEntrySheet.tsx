@@ -102,7 +102,7 @@ function NumberField({
             padding: 0,
           }}
         />
-        <Text style={{ fontFamily: font.regular, fontSize: 12, color: colors.ink3 }}>{unit}</Text>
+        <Text style={{ fontFamily: font.regular, fontSize: 14, color: colors.ink3 }}>{unit}</Text>
       </View>
     </View>
   );

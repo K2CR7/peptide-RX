@@ -394,7 +394,7 @@ function StackItemRow({
                 backgroundColor: off ? colors.amber : colors.signalInk,
               }}
             />
-            <Text style={{ fontFamily: font.semibold, fontSize: 11, color: off ? colors.amber : colors.signalInk }}>
+            <Text style={{ fontFamily: font.semibold, fontSize: 13, color: off ? colors.amber : colors.signalInk }}>
               {describeCycle(cycle)}
             </Text>
             <Text style={type.metaSm}>· {describeRemaining(cycle)}</Text>

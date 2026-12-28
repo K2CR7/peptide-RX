@@ -261,10 +261,8 @@ function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
               numberOfLines={1}
               style={{
                 fontFamily: font.semibold,
-                fontSize: 11,
-                lineHeight: 14,
-                letterSpacing: 0.5,
-                textTransform: "uppercase",
+                fontSize: 12,
+                lineHeight: 15,
                 marginTop: 1,
                 color,
               }}

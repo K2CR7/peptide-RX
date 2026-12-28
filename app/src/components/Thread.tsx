@@ -522,7 +522,7 @@ function Bubble({
             opacity: pressed ? 0.7 : 1,
           })}
         >
-          <Text style={{ fontFamily: font.bold, fontSize: 11, color: colors.amber, letterSpacing: 0.2 }}>
+          <Text style={{ fontFamily: font.medium, fontSize: 13, color: colors.amber }}>
             Not sent. Tap to try again.
           </Text>
         </Pressable>
