@@ -7,6 +7,7 @@ import { BookIcon, PlusMark } from "../components/icons";
 import { CyclePhaseBar, laneWidth } from "../components/ItemGraphics";
 import { DOSE_GAP, DOSE_UNITS, doseParts, formatDose, speakDose } from "../lib/dose";
 import { PEPTIDE_REFERENCE } from "../data/peptideReference";
+import { describeSchedule } from "../lib/schedule";
 import {
   CUSTOM_CYCLE_LABEL, NO_CYCLE_LABEL, cycleOptionLabels, cycleState, describeCycle,
   describeRemaining, findCycleOption, labelForCycle,
@@ -101,9 +102,19 @@ export function StackScreen() {
 
   const [addOpen, setAddOpen] = useState(false);
   const [learnOpen, setLearnOpen] = useState(false);
-  // A failed dose log has to say so somewhere on this screen; the sheet it
-  // happened in is already gone by the time the request comes back.
-  const [logError, setLogError] = useState<string | null>(null);
+  /*
+    A dose-log error slot used to live here, with a comment explaining that a
+    failed log has to say so somewhere because the sheet it happened in is
+    gone by the time the request returns. Sound reasoning, for a screen that
+    logs doses. This one no longer does -- that moved to Today -- so
+    setLogError was called from nowhere, logError was null forever, and the
+    <ErrorText> below it rendered nothing on every render.
+
+    Which is the part worth noticing: the screen was not failing to show an
+    error, it had no error to show. But anybody reading the comment would
+    have believed this screen handled a failure it cannot even cause, and the
+    only way to find out otherwise was to go looking for a caller.
+  */
   const [detailFor, setDetailFor] = useState<StackItem | null>(null);
   const [editFor, setEditFor] = useState<StackItem | null>(null);
 
@@ -199,8 +210,6 @@ export function StackScreen() {
             </AsyncBlock>
           </Panel>
         )}
-
-        <ErrorText>{logError}</ErrorText>
 
         {items && items.length > 0 && (
           <View style={[panel, { overflow: "hidden" }]}>
@@ -345,8 +354,21 @@ function StackItemRow({
             {DOSE_GAP + doseParts(item.dose, item.unit).unit}
           </Text>
         </Text>
+        {/*
+          THE DAYS, NOT THE LABEL.
+
+          This read {item.frequency}, the free text the user picks or types.
+          Nothing keeps that string and scheduleDays in agreement, so an item
+          saved as "Once weekly" with Mon, Wed and Fri ticked showed "Once
+          weekly" here while Today listed three doses, adherence counted
+          against three and the calendar marked three. The label was on the
+          row and the days were in the arithmetic.
+
+          Their own wording is still in the detail sheet, beside the schedule
+          rather than instead of it.
+        */}
         <Text style={[type.metaSm, { marginTop: 1 }]} numberOfLines={1}>
-          {item.frequency}
+          {describeSchedule(item.scheduleDays)}
           {item.route ? ` · ${item.route}` : ""}
         </Text>
         {cycling && (
@@ -747,6 +769,12 @@ function StackItemSheet({
 
             <View style={{ marginTop: 16, gap: 8 }}>
               <DetailRow label="Dose" value={formatDose(item.dose, item.unit)} />
+              <DetailRow label="Schedule" value={describeSchedule(item.scheduleDays)} />
+              {/*
+                Kept, and kept second. This is what they called it; the row
+                above is what the app counts. Showing both is the only way a
+                disagreement between them is visible at all.
+              */}
               <DetailRow label="Frequency" value={item.frequency} />
               <DetailRow label="Route" value={item.route ?? "—"} />
               <DetailRow
