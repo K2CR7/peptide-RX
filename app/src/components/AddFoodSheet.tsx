@@ -210,7 +210,7 @@ export function AddFoodSheet({
                   </>
                 ) : (
                   <Text style={[type.meta, { paddingTop: space.sm }]}>
-                    Foods you add will show here, so the next time is one tap.
+                    No recent foods
                   </Text>
                 )
               ) : search.isLoading ? (
@@ -218,7 +218,7 @@ export function AddFoodSheet({
               ) : search.isError ? (
                 <ErrorText>Search is not reachable right now.</ErrorText>
               ) : (search.data ?? []).length === 0 ? (
-                <Text style={type.meta}>Nothing called that. Try a simpler word, or use Quick add.</Text>
+                <Text style={type.meta}>No matches</Text>
               ) : (
                 <List>
                   {(search.data ?? []).map((f, i) => (
