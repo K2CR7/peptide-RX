@@ -40,6 +40,11 @@ import { Button, Chip, ErrorText, SectionLabel } from "./primitives";
 import { Disclosure } from "./icons";
 import {
   type FoodEntry,
+  MEAL_GROUPS,
+  MEAL_LABEL,
+  type MealGroup,
+  groupForTime,
+  groupOf,
   PORTIONS,
   PORTION_LABEL,
   type Portion,
@@ -141,13 +146,17 @@ function More({
 }
 
 export function FoodEntrySheet({
-  visible, entry, prefill, onClose,
+  visible, entry, prefill, group, loggedAt, onClose,
 }: {
   visible: boolean;
   /** The entry being corrected, or null when writing a new one. */
   entry: FoodEntry | null;
   /** A title to start from, when repeating something already logged. */
   prefill?: FoodEntry | null;
+  /** The meal a new entry goes in. Defaults to the one this hour belongs to. */
+  group?: MealGroup;
+  /** When a new entry happened, for a past day. Absent: now. */
+  loggedAt?: string;
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -163,6 +172,8 @@ export function FoodEntrySheet({
   const [portion, setPortion] = useState<Portion | null>(null);
   const [symptom, setSymptom] = useState<number | null>(null);
   const [notes, setNotes] = useState("");
+  const [grams, setGrams] = useState("");
+  const [meal_, setMealGroup] = useState<MealGroup>("SNACK");
   const [openNumbers, setOpenNumbers] = useState(false);
   const [openHow, setOpenHow] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -191,6 +202,8 @@ export function FoodEntrySheet({
        symptom report nobody made. */
     setSymptom(entry?.symptom ?? null);
     setNotes(entry?.notes ?? "");
+    setGrams(from?.grams != null ? String(from.grams) : "");
+    setMealGroup(entry ? groupOf(entry) : (group ?? groupForTime(new Date())));
     setOpenNumbers(
       (from?.kcal ?? null) !== null ||
         (from?.proteinG ?? null) !== null ||
@@ -200,7 +213,16 @@ export function FoodEntrySheet({
     setOpenHow((entry?.symptom ?? null) !== null || !!entry?.notes);
     setConfirmDelete(false);
     setError(null);
-  }, [visible, entry, prefill]);
+  }, [visible, entry, prefill, group]);
+
+  /*
+    An entry from the food database is corrected by its amount: its
+    figures are the food's, and the server recomputes them from the grams.
+  */
+  const from = entry ?? prefill ?? null;
+  const foodId = from?.foodId ?? null;
+  const gramsNum = Number(grams.replace(",", "."));
+  const gramsOk = foodId == null || (Number.isFinite(gramsNum) && gramsNum > 0);
 
   const title = meal.trim();
   const busy = create.isPending || update.isPending || remove.isPending;
@@ -214,10 +236,10 @@ export function FoodEntrySheet({
     const toNum = (v: string) => (v.trim() === "" ? null : Number(v));
     const draft: FoodDraft = {
       meal: title,
-      kcal: toNum(kcal),
-      proteinG: toNum(protein),
-      carbsG: toNum(carbs),
-      fatG: toNum(fat),
+      ...(foodId != null
+        ? { foodId, grams: Math.round(gramsNum * 10) / 10 }
+        : { kcal: toNum(kcal), proteinG: toNum(protein), carbsG: toNum(carbs), fatG: toNum(fat) }),
+      mealGroup: meal_,
       portion,
       symptom,
       notes: notes.trim() === "" ? null : notes.trim(),
@@ -225,7 +247,7 @@ export function FoodEntrySheet({
 
     try {
       if (entry) await update.mutateAsync({ id: entry.id, ...draft });
-      else await create.mutateAsync(draft);
+      else await create.mutateAsync(loggedAt ? { ...draft, loggedAt } : draft);
       onClose();
     } catch {
       setError("Could not save that.");
@@ -304,6 +326,38 @@ export function FoodEntrySheet({
               />
             </View>
 
+            <View style={{ gap: space.sm }}>
+              <SectionLabel>Meal</SectionLabel>
+              <View style={{ flexDirection: "row", gap: space.xs }}>
+                {MEAL_GROUPS.map((g) => (
+                  <Chip key={g} label={MEAL_LABEL[g]} selected={meal_ === g} onPress={() => setMealGroup(g)} />
+                ))}
+              </View>
+            </View>
+
+            {foodId != null && (
+              <View style={{ gap: 4 }}>
+                <SectionLabel>Grams</SectionLabel>
+                <TextInput
+                  value={grams}
+                  onChangeText={(v) => setGrams(v.replace(/[^0-9.,]/g, "").slice(0, 6))}
+                  keyboardType="decimal-pad"
+                  accessibilityLabel="Grams"
+                  style={{
+                    borderWidth: 1,
+                    borderColor: colors.hairline2,
+                    backgroundColor: colors.panel,
+                    borderRadius: radii.md,
+                    paddingHorizontal: 12,
+                    minHeight: 46,
+                    fontFamily: font.numeralMedium,
+                    fontSize: 17,
+                    color: colors.ink,
+                  }}
+                />
+              </View>
+            )}
+
             {/*
               HOW MUCH, which on this drug is often the whole story and is
               one tap. Tapping the selected step again clears it, because
@@ -324,7 +378,7 @@ export function FoodEntrySheet({
               </View>
             </View>
 
-            <More
+            {foodId == null && <More
               label="Numbers"
               open={openNumbers}
               onToggle={() => setOpenNumbers((v) => !v)}
@@ -345,7 +399,7 @@ export function FoodEntrySheet({
                 */}
                 <Text style={type.metaSm}>Leave blank if you do not know.</Text>
               </View>
-            </More>
+            </More>}
 
             <More label="How it sat" open={openHow} onToggle={() => setOpenHow((v) => !v)}>
               <View style={{ gap: space.sm }}>
@@ -400,7 +454,7 @@ export function FoodEntrySheet({
             <Button
               label={entry ? "Save" : "Add"}
               onPress={save}
-              disabled={title.length === 0}
+              disabled={title.length === 0 || !gramsOk}
               loading={create.isPending || update.isPending}
             />
 
