@@ -195,6 +195,59 @@ const plans = await call("/nutrition/plans", { token: me.token });
 ok("the meal-plan route is gone", plans.status === 404, String(plans.status));
 
 console.log("");
+console.log("=== food from the database ===");
+{
+  const found = await call("/foods/search?q=banana", { token: me.token });
+  ok("searching the food database works", found.status === 200 && found.json.length > 0, String(found.status));
+  ok("searching needs a sign-in", (await call("/foods/search?q=banana")).status === 401);
+  const banana = found.json?.[0];
+  ok("a food carries figures per 100 g", typeof banana?.nutrients?.energy === "number");
+
+  const logged = await call("/nutrition/logs", {
+    method: "POST", token: me.token,
+    body: { meal: banana.name, foodId: banana.id, grams: 200, mealGroup: "BREAKFAST" },
+  });
+  ok("logging a food by grams works", logged.status === 201, String(logged.status));
+  const want = Math.round((banana.nutrients.energy * 200) / 100);
+  ok("the server works out the calories from the food", logged.json?.kcal === want, `${logged.json?.kcal} vs ${want}`);
+  ok("and stores every nutrient the food has", Object.keys(logged.json?.nutrients ?? {}).length === Object.keys(banana.nutrients).length);
+  ok("and the meal", logged.json?.mealGroup === "BREAKFAST");
+
+  const forged = await call("/nutrition/logs", {
+    method: "POST", token: me.token,
+    body: { meal: "Forged", foodId: banana.id, grams: 100, nutrients: { vitC: 9999 } },
+  });
+  ok("a client cannot send its own nutrient figures", forged.status === 400, String(forged.status));
+
+  const noGrams = await call("/nutrition/logs", { method: "POST", token: me.token, body: { meal: "x", foodId: banana.id } });
+  ok("a food entry needs an amount", noGrams.status === 400, String(noGrams.status));
+
+  const noFood = await call("/nutrition/logs", { method: "POST", token: me.token, body: { meal: "x", foodId: 999999999, grams: 10 } });
+  ok("a food that does not exist is refused", noFood.status === 400, String(noFood.status));
+
+  const badGroup = await call("/nutrition/logs", { method: "POST", token: me.token, body: { meal: "x", mealGroup: "BRUNCH" } });
+  ok("an unknown meal group is refused", badGroup.status === 400, String(badGroup.status));
+
+  const more = await call("/nutrition/logs/" + logged.json.id, { method: "PATCH", token: me.token, body: { grams: 100 } });
+  ok("changing the grams recomputes the calories", more.json?.kcal === Math.round(banana.nutrients.energy), String(more.json?.kcal));
+
+  const cleared = await call("/nutrition/logs/" + logged.json.id, { method: "PATCH", token: me.token, body: { foodId: null } });
+  ok("unlinking the food clears its nutrients", cleared.json?.nutrients === null && cleared.json?.grams === null);
+
+  const theirs = await call("/nutrition/logs/" + logged.json.id, { method: "PATCH", token: other.token, body: { grams: 5 } });
+  ok("another account cannot change the grams", theirs.status === 404, String(theirs.status));
+
+  const ref = await call("/auth/me", { method: "PATCH", token: me.token, body: { nutrientReference: "F31-50" } });
+  ok("a reference group can be chosen", ref.json?.nutrientReference === "F31-50", String(ref.status));
+  const badRef = await call("/auth/me", { method: "PATCH", token: me.token, body: { nutrientReference: "F12-15" } });
+  ok("a group that is not an adult DRI band is refused", badRef.status === 400, String(badRef.status));
+  const off = await call("/auth/me", { method: "PATCH", token: me.token, body: { nutrientReference: null } });
+  ok("and it can be turned off", off.json?.nutrientReference === null);
+
+  ok("a barcode that is not digits is refused", (await call("/foods/barcode/abc", { token: me.token })).status === 400);
+}
+
+console.log("");
 console.log(`${pass} passed, ${fail} failed`);
 console.log("");
 process.exit(fail === 0 ? 0 : 1);
