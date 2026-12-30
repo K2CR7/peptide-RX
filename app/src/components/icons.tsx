@@ -411,3 +411,26 @@ export function ChevronDown({ size = 16, color }: IconProps) {
     </Svg>
   );
 }
+
+/** A magnifier, for the food search field. */
+export function SearchIcon({ size = 18, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle cx={11} cy={11} r={6.5} stroke={color} strokeWidth={STROKE} />
+      <Line x1={16} y1={16} x2={20.5} y2={20.5} stroke={color} strokeWidth={STROKE} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+/** Barcode bars inside scan corners. */
+export function BarcodeIcon({ size = 20, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3" stroke={color} strokeWidth={STROKE} strokeLinecap="round" />
+      <Line x1={7.5} y1={8} x2={7.5} y2={16} stroke={color} strokeWidth={STROKE} strokeLinecap="round" />
+      <Line x1={10.5} y1={8} x2={10.5} y2={16} stroke={color} strokeWidth={1.1} strokeLinecap="round" />
+      <Line x1={13} y1={8} x2={13} y2={16} stroke={color} strokeWidth={STROKE} strokeLinecap="round" />
+      <Line x1={16.5} y1={8} x2={16.5} y2={16} stroke={color} strokeWidth={1.1} strokeLinecap="round" />
+    </Svg>
+  );
+}
