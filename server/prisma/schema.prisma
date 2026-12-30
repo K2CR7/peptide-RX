@@ -88,6 +88,9 @@ model User {
   dateOfBirth   DateTime?
   age           Int?
   activityLevel ActivityLevel?
+  /// Which Dietary Reference Intake group Fuel compares against, e.g.
+  /// "F31-50". An age band, never a birth date. Null shows amounts only.
+  nutrientReference String?
   nutritionGoal NutritionGoal?
 
   // First-run state. A null onboardedAt is what routes a new account into the
@@ -331,7 +334,45 @@ model NutritionLog {
   /// what a 3 means or what to do about it.
   symptom  Int?
 
+  /// When the entry came from the food database: which food, how many grams,
+  /// and every nutrient that amount carries, computed by the server at save
+  /// time. A snapshot on purpose -- a later re-import of the food data must
+  /// not rewrite what somebody already ate. Keys are the ones in
+  /// lib/nutrients.ts; a missing key means the food had no figure for it,
+  /// never zero.
+  foodId    Int?
+  food      Food?   @relation(fields: [foodId], references: [id], onDelete: SetNull)
+  grams     Float?
+  nutrients Json?
+
+  /// BREAKFAST | LUNCH | DINNER | SNACK. Null on entries made before groups.
+  mealGroup String?
+
   @@index([userId, loggedAt])
+}
+
+/**
+ * A FOOD, from USDA FoodData Central (public domain) or Open Food Facts.
+ *
+ * nutrients is a sparse map of nutrient key -> amount per 100 g. Sparse is
+ * the point: a food with no vitamin K figure has no "vitK" key, and every
+ * total built from it says it is missing data rather than counting it as 0.
+ * portions is [{ label, grams }] -- "1 cup, chopped", 160.
+ */
+model Food {
+  id        Int      @id @default(autoincrement())
+  /// FOUNDATION | SR_LEGACY | FNDDS | OFF
+  source    String
+  sourceId  String
+  name      String
+  category  String?
+  barcode   String?
+  nutrients Json
+  portions  Json
+  logs      NutritionLog[]
+
+  @@unique([source, sourceId])
+  @@index([barcode])
 }
 
 /**

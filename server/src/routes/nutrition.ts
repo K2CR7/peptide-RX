@@ -25,10 +25,12 @@ different facts, and published guidance tells patients to track which foods
 worsen symptoms. Both are the user's own scales. Nothing on this server
 interprets them, scores them, warns about them or sets a target for them.
 */
+import { Prisma } from "@prisma/client";
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { subjectFor } from "../lib/access.js";
+import { type NutrientMap, scale } from "../lib/nutrients.js";
 
 export const nutritionRouter = Router();
 
@@ -44,6 +46,10 @@ const publicLog = {
   fatG: true,
   portion: true,
   symptom: true,
+  foodId: true,
+  grams: true,
+  nutrients: true,
+  mealGroup: true,
 } as const;
 
 /*
@@ -71,7 +77,33 @@ const logFields = {
   /* The user's own 0-3 scale. Validated for range only: what a 2 means is
      the user's business and this server has no opinion about it. */
   symptom: z.number().int().min(0).max(3).nullable().optional(),
+  /* From the food database. The client sends which food and how much; the
+     server works out what that amount contains, so a client cannot write
+     nutrient figures that the food does not have. */
+  foodId: z.number().int().positive().nullable().optional(),
+  grams: z.number().positive().max(5000).nullable().optional(),
+  mealGroup: z.enum(["BREAKFAST", "LUNCH", "DINNER", "SNACK"]).nullable().optional(),
 };
+
+/*
+  What a food entry contains, from the food row itself. The four headline
+  figures are written to the same columns a typed entry uses, so every
+  total, chart and provider view that already reads kcal and protein keeps
+  working without knowing where the numbers came from.
+*/
+async function fromFood(foodId: number, grams: number) {
+  const food = await prisma.food.findUnique({ where: { id: foodId }, select: { nutrients: true } });
+  if (!food) return null;
+  const n = scale(food.nutrients as NutrientMap, grams);
+  const whole = (v: number | undefined) => (v == null ? null : Math.round(v));
+  return {
+    nutrients: n,
+    kcal: whole(n.energy),
+    proteinG: whole(n.protein),
+    carbsG: whole(n.carbs),
+    fatG: whole(n.fat),
+  };
+}
 
 /* Both strict: every field but `meal` is optional, so a misspelled one would
    parse cleanly and the entry would save without it. */
@@ -116,6 +148,13 @@ nutritionRouter.post("/logs", async (req, res) => {
   if (!parsed.success) return res.status(400).json({ error: "Invalid entry." });
 
   const { loggedAt, ...rest } = parsed.data;
+  let derived = {};
+  if (rest.foodId != null) {
+    if (rest.grams == null) return res.status(400).json({ error: "A food entry needs an amount." });
+    const d = await fromFood(rest.foodId, rest.grams);
+    if (!d) return res.status(400).json({ error: "No such food." });
+    derived = d;
+  }
   const log = await prisma.nutritionLog.create({
     /*
       req.userId, never a patient parameter. A provider reading this
@@ -123,7 +162,7 @@ nutritionRouter.post("/logs", async (req, res) => {
       would let their POST land anywhere but their own record -- which is
       the rule the whole access model rests on, stated in lib/access.ts.
     */
-    data: { ...rest, userId: req.userId!, ...(loggedAt ? { loggedAt: new Date(loggedAt) } : {}) },
+    data: { ...rest, ...derived, userId: req.userId!, ...(loggedAt ? { loggedAt: new Date(loggedAt) } : {}) },
     select: publicLog,
   });
   res.status(201).json(log);
@@ -143,9 +182,33 @@ nutritionRouter.patch("/logs/:id", async (req, res) => {
   if (!parsed.success) return res.status(400).json({ error: "Invalid entry." });
 
   const { loggedAt, ...rest } = parsed.data;
+
+  /*
+    Changing the food or the amount recomputes everything the entry
+    contains, and clearing the food clears its nutrients. A food entry's
+    figures are the food's: typed kcal in the same request is overwritten.
+  */
+  let derived: Record<string, unknown> = {};
+  if (rest.foodId !== undefined || rest.grams !== undefined) {
+    const current = await prisma.nutritionLog.findFirst({
+      where: { id: req.params.id, userId: req.userId! },
+      select: { foodId: true, grams: true },
+    });
+    if (!current) return res.status(404).json({ error: "No such entry." });
+    const foodId = rest.foodId !== undefined ? rest.foodId : current.foodId;
+    const grams = rest.grams !== undefined ? rest.grams : current.grams;
+    if (foodId == null) {
+      derived = { nutrients: Prisma.DbNull, grams: null };
+    } else {
+      if (grams == null) return res.status(400).json({ error: "A food entry needs an amount." });
+      const d = await fromFood(foodId, grams);
+      if (!d) return res.status(400).json({ error: "No such food." });
+      derived = d;
+    }
+  }
   const result = await prisma.nutritionLog.updateMany({
     where: { id: req.params.id, userId: req.userId! },
-    data: { ...rest, ...(loggedAt ? { loggedAt: new Date(loggedAt) } : {}) },
+    data: { ...rest, ...derived, ...(loggedAt ? { loggedAt: new Date(loggedAt) } : {}) },
   });
   if (result.count === 0) return res.status(404).json({ error: "No such entry." });
 

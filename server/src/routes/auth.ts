@@ -39,6 +39,7 @@ function serializeUser(user: {
   confirmedAdultAt: Date | null;
   activityLevel: string | null;
   nutritionGoal: string | null;
+  nutrientReference: string | null;
   checkinCadence: string;
   onboardedAt: Date | null;
   tourCompletedAt: Date | null;
@@ -61,6 +62,7 @@ function serializeUser(user: {
     age: user.dateOfBirth ? ageFromBirthDate(user.dateOfBirth) : user.age,
     activityLevel: user.activityLevel,
     nutritionGoal: user.nutritionGoal,
+    nutrientReference: user.nutrientReference,
     checkinCadence: user.checkinCadence,
     onboardedAt: user.onboardedAt ? user.onboardedAt.toISOString() : null,
     tourCompletedAt: user.tourCompletedAt ? user.tourCompletedAt.toISOString() : null,
@@ -114,6 +116,15 @@ const updateProfileSchema = z.object({
     What it needs is the answer to the question it was actually asking.
   */
   confirmedAdult: z.boolean().optional(),
+  /*
+    Which Dietary Reference Intake group Fuel compares against: sex and an
+    adult age band, the way the DRI tables are published. A band, not an
+    age, for the same reason the birth date went. Null shows amounts only.
+  */
+  nutrientReference: z
+    .enum(["F19-30", "F31-50", "F51-70", "F71+", "M19-30", "M31-50", "M51-70", "M71+"])
+    .nullable()
+    .optional(),
   checkinCadence: z.enum(["DAILY", "WEEKLY", "BIWEEKLY", "MONTHLY"]).optional(),
 
   // Onboarding. Dates come over as booleans — the client says "this is done"

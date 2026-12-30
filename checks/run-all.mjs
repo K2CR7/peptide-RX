@@ -21,7 +21,7 @@ const SERVER = path.join(ROOT, "server");
 const PURE = [
   "week.check.ts", "dst.check.ts", "sched.check.ts", "dose.check.ts",
   "food.check.ts", "sites.check.ts", "figure.check.ts", "thread.check.ts",
-  "guard.check.ts",
+  "guard.check.ts", "nutrients.check.ts",
 ];
 const HTTP = [
   "e2e.mjs", "access.check.mjs", "fuel.check.mjs", "archive.check.mjs", "adult.check.mjs",
