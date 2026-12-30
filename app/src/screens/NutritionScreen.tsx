@@ -70,7 +70,8 @@ import { ChevronRight, PlusMark } from "../components/icons";
 import { Button, ErrorText } from "../components/primitives";
 import { TourTarget } from "../components/tour";
 import { useFoodLog, useInjectionLogs, useLogFood, useStackItems } from "../lib/queries";
-import { type ReferenceGroup, referenceFor } from "../lib/nutrients";
+import type { ReferenceGroup } from "../lib/nutrients";
+import { FuelSummary } from "../components/FuelSummary";
 import { useAuthStore } from "../store/authStore";
 import {
   type DoseMark,
@@ -211,12 +212,6 @@ export function NutritionScreen() {
     return by;
   }, [today]);
 
-  const macro = (key: "protein" | "carbs" | "fat", grams: number) => {
-    const ref = referenceFor(key, reference);
-    const kcalShare = totals.kcal > 0 ? Math.round(((grams * (key === "fat" ? 9 : 4)) / totals.kcal) * 100) : null;
-    return { ref, kcalShare };
-  };
-
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView
@@ -275,96 +270,7 @@ export function NutritionScreen() {
           </Pressable>
         </View>
 
-        {/*
-          THE DAY'S TOTALS, and only of what was measured. Energy has no
-          DRI, so it is a number and nothing to fill. Protein and carbs
-          show their RDA bar when a reference group is chosen; fat has no
-          RDA and shows its share of the day's energy instead.
-        */}
-        <View
-          style={{
-            borderWidth: 1,
-            borderColor: colors.hairline,
-            backgroundColor: colors.panel,
-            borderRadius: radii.xl,
-            padding: space.lg,
-            gap: space.lg,
-          }}
-        >
-          <View style={{ flexDirection: "row", alignItems: "baseline", gap: 6 }}>
-            <Text style={{ fontFamily: font.numeral, fontSize: 38, color: colors.ink, letterSpacing: -0.5 }}>
-              {totals.counted > 0 ? num(totals.kcal) : "–"}
-            </Text>
-            <Text style={{ fontFamily: font.regular, fontSize: 16, color: colors.ink3 }}>kcal</Text>
-          </View>
-
-          <View style={{ flexDirection: "row", gap: space.lg }}>
-            {([
-              ["protein", "Protein", totals.proteinG],
-              ["carbs", "Carbs", totals.carbsG],
-              ["fat", "Fat", totals.fatG],
-            ] as const).map(([key, label, grams]) => {
-              const { ref, kcalShare } = macro(key, grams);
-              return (
-                <View key={key} style={{ flex: 1, gap: 6 }}>
-                  <Text style={type.metaSm}>{label}</Text>
-                  <Text style={{ fontFamily: font.numeralMedium, fontSize: 20, color: colors.ink }}>
-                    {totals.counted > 0 ? num(grams) : "–"}
-                    <Text style={{ fontSize: 14, color: colors.ink3 }}> g</Text>
-                  </Text>
-                  <View style={{ height: 4, borderRadius: 2, backgroundColor: colors.signalFaint, overflow: "hidden" }}>
-                    <View
-                      style={{
-                        height: 4,
-                        borderRadius: 2,
-                        backgroundColor: colors.signal,
-                        width: `${Math.min(100, ref ? (grams / ref.value) * 100 : (kcalShare ?? 0))}%`,
-                      }}
-                    />
-                  </View>
-                  <Text style={type.metaSm} numberOfLines={1}>
-                    {ref ? `of ${ref.value} g ${ref.kind}` : kcalShare != null ? `${kcalShare}% of energy` : " "}
-                  </Text>
-                </View>
-              );
-            })}
-          </View>
-
-          {/*
-            THE HONESTY LINE. Only when it is true: a typed entry with no
-            numbers is not a zero-calorie meal, and the total above says so.
-          */}
-          {totals.missing > 0 && (
-            <Text style={type.metaSm}>
-              {totals.missing} of {totals.total}{" "}
-              {totals.total === 1 ? "entry has" : "entries have"} no numbers
-            </Text>
-          )}
-
-          <Pressable
-            onPress={() => setReport(true)}
-            accessibilityRole="button"
-            accessibilityLabel="All nutrients for this day"
-            style={({ pressed }) => ({
-              flexDirection: "row",
-              alignItems: "center",
-              gap: space.sm,
-              minHeight: 48,
-              marginHorizontal: -space.lg,
-              marginBottom: -space.lg,
-              paddingHorizontal: space.lg,
-              borderTopWidth: 1,
-              borderTopColor: colors.hairline,
-              borderBottomLeftRadius: radii.xl,
-              borderBottomRightRadius: radii.xl,
-              backgroundColor: pressed ? colors.panelRaised : "transparent",
-            })}
-          >
-            <Text style={{ flex: 1, fontFamily: font.medium, fontSize: 16, color: colors.ink }}>All nutrients</Text>
-            <Text style={type.meta}>Vitamins, minerals, fats</Text>
-            <ChevronRight size={14} color={colors.ink3} />
-          </Pressable>
-        </View>
+        <FuelSummary entries={today} totals={totals} reference={reference} onAll={() => setReport(true)} />
 
         {/*
           THE ONLY OTHER COMPARISON: them against their own record, over
