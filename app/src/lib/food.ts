@@ -55,6 +55,41 @@ export interface FoodEntry {
   fatG: number | null;
   portion: Portion | null;
   symptom: number | null;
+  /* Set when the entry came from the food database. Older entries and
+     quick adds have none of these, and an old server may not send them. */
+  foodId?: number | null;
+  grams?: number | null;
+  nutrients?: Record<string, number> | null;
+  mealGroup?: MealGroup | null;
+}
+
+/*
+  MEALS, the way every food diary groups a day. An entry made before
+  groups existed has none, so it is placed by the hour it was eaten.
+*/
+export type MealGroup = "BREAKFAST" | "LUNCH" | "DINNER" | "SNACK";
+
+export const MEAL_GROUPS: MealGroup[] = ["BREAKFAST", "LUNCH", "DINNER", "SNACK"];
+
+export const MEAL_LABEL: Record<MealGroup, string> = {
+  BREAKFAST: "Breakfast",
+  LUNCH: "Lunch",
+  DINNER: "Dinner",
+  SNACK: "Snacks",
+};
+
+export function groupOf(e: { mealGroup?: MealGroup | null; loggedAt: string }): MealGroup {
+  if (e.mealGroup) return e.mealGroup;
+  return groupForTime(new Date(e.loggedAt));
+}
+
+/** Which meal a moment most likely belongs to, for a new entry's default. */
+export function groupForTime(d: Date): MealGroup {
+  const h = d.getHours() + d.getMinutes() / 60;
+  if (h >= 4 && h < 10.5) return "BREAKFAST";
+  if (h >= 10.5 && h < 15) return "LUNCH";
+  if (h >= 17 && h < 21.5) return "DINNER";
+  return "SNACK";
 }
 
 /*

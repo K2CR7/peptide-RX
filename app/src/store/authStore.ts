@@ -5,6 +5,7 @@ import { secureStorage } from "../lib/secureStorage";
 const REFRESH_TOKEN_KEY = "peptiderx.refreshToken";
 
 import type { CheckinCadence } from "../data/checkinCadence";
+import type { ReferenceGroup } from "../lib/nutrients";
 
 export interface AuthUser {
   id: string;
@@ -34,6 +35,8 @@ export interface AuthUser {
   confirmedAdultAt?: string | null;
   activityLevel?: "SEDENTARY" | "LIGHT" | "MODERATE" | "ACTIVE" | "VERY_ACTIVE" | null;
   nutritionGoal?: "CUT" | "MAINTAIN" | "BULK" | null;
+  /* Which DRI group Fuel's nutrient report compares against. Null: amounts only. */
+  nutrientReference?: ReferenceGroup | null;
 
   /*
     How often they said they'd check in. Not nullable server-side — every

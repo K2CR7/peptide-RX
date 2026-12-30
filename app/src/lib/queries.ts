@@ -1,4 +1,4 @@
-import type { FoodEntry, Portion } from "./food";
+import type { FoodEntry, MealGroup, Portion } from "./food";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { type AuthUser, useAuthStore } from "../store/authStore";
@@ -193,7 +193,53 @@ export type FoodDraft = {
   fatG?: number | null;
   portion?: Portion | null;
   symptom?: number | null;
+  /* A food from the database and how much of it. The server works out
+     the nutrients; the client never sends them. */
+  foodId?: number | null;
+  grams?: number | null;
+  mealGroup?: MealGroup | null;
 };
+
+/* ─── The food database ─── */
+
+export interface FoodPortion {
+  label: string;
+  grams: number;
+}
+
+export interface FoodItem {
+  id: number;
+  /** FOUNDATION | SR_LEGACY | FNDDS | OFF */
+  source: string;
+  name: string;
+  category: string | null;
+  /** Per 100 g. A missing key is unknown, not zero. */
+  nutrients: Record<string, number>;
+  portions: FoodPortion[];
+}
+
+export function useFoodSearch(q: string) {
+  const term = q.trim();
+  return useQuery({
+    queryKey: ["foodSearch", term.toLowerCase()],
+    queryFn: () => api.get<FoodItem[]>("/foods/search?q=" + encodeURIComponent(term)),
+    enabled: term.length >= 2,
+    staleTime: 10 * 60 * 1000,
+  });
+}
+
+export function useFood(id: number | null | undefined) {
+  return useQuery({
+    queryKey: ["food", id],
+    queryFn: () => api.get<FoodItem>("/foods/" + id),
+    enabled: id != null,
+    staleTime: Infinity,
+  });
+}
+
+export function lookupBarcode(code: string) {
+  return api.get<FoodItem>("/foods/barcode/" + encodeURIComponent(code));
+}
 
 export function useLogFood() {
   const qc = useQueryClient();
